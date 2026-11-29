@@ -1,481 +1,377 @@
 <!DOCTYPE html>
 <html lang="pa">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Simran Counter — ਸਿਮਰਨ ਕਾਊਂਟਰ</title>
-<meta name="description" content="Listens continuously and counts your Mool Mantar or Waheguru Mantar repetitions.">
+<title>Simran Counter</title>
 <style>
-  /* Reader family palette (Gurbani Reader / Cracker): paper, ink, gold */
   :root{--paper:#faf5ea;--ink:#23201a;--gold:#b8862f;--goldsoft:#f0e2c4;--ok:#2e7d46;--bad:#b03a2e;--card:#fffdf7;--line:#e3d7bd}
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif;-webkit-tap-highlight-color:transparent;min-height:100dvh;display:flex;flex-direction:column}
-  header{padding:18px 16px 6px;text-align:center}
-  h1{font-size:21px;margin:0;font-weight:600;letter-spacing:.01em}
-  .sub{font-size:13px;opacity:.7;margin:4px 0 0}
-  main{flex:1;width:100%;max-width:560px;margin:0 auto;padding:10px 16px 24px;display:flex;flex-direction:column;align-items:center}
-  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;margin:10px 0 4px;width:100%;max-width:420px}
+  header{padding:18px 16px 4px;text-align:center}
+  h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.02em}
+  main{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 16px 28px;max-width:560px;width:100%;margin:0 auto}
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;width:100%;margin:10px 0 6px}
   .seg button{flex:1;font-family:inherit;font-size:16px;padding:10px 6px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer}
   .seg button.on{background:var(--gold);color:#fff;font-weight:700}
-  /* Mool Mantar stands on its own centred line, ੴ larger, no frame (Reader rule) */
-  #mantar{margin:20px 0 4px;text-align:center;font-size:27px;line-height:1.7;max-width:460px}
-  #mantar .w{padding:1px 2px;border-radius:6px;transition:color .25s,background .25s}
-  #mantar .w.done{color:#9a8a63}
-  #mantar .w.cur{background:var(--goldsoft);box-shadow:inset 0 -3px 0 var(--gold)}
+  #mantar{text-align:center;font-size:21px;line-height:1.9;margin:12px 0 2px;padding:0 4px}
   #mantar .ik{font-size:1.45em;color:var(--gold);font-weight:700}
-  #mantar.single{font-size:40px}
-  #count{font-size:92px;line-height:1;font-weight:700;margin:14px 0 0;font-variant-numeric:tabular-nums}
-  #countLabel{font-size:13px;letter-spacing:.14em;opacity:.65;margin-top:4px;text-transform:uppercase}
-  #malaWrap{width:100%;max-width:420px;margin:18px 0 0}
+  #count{font-size:96px;line-height:1;font-weight:700;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+  #malaWrap{width:100%;margin:8px 0 2px}
   #malaBar{height:8px;border-radius:99px;background:var(--goldsoft);overflow:hidden}
   #malaFill{height:100%;width:0%;background:var(--gold);border-radius:99px;transition:width .35s}
-  #malaText{font-size:12.5px;opacity:.7;text-align:center;margin-top:6px}
-  #status{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;flex-wrap:wrap}
-  .pill{font-size:12.5px;padding:4px 12px;border-radius:999px;border:1px solid #cbbd97;background:var(--card)}
-  .pill.live{background:#d9ecd9;border-color:var(--ok);color:var(--ok);font-weight:700}
-  .pill.off{opacity:.75}
-  #hearing{font-size:13.5px;opacity:.7;min-height:19px;margin-top:10px;font-style:italic;text-align:center;max-width:460px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
-  #msg{font-size:13.5px;color:var(--bad);text-align:center;min-height:18px;margin-top:6px;max-width:460px}
-  footer{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
-  #listenBtn{font-family:inherit;font-size:19px;padding:15px 42px;border-radius:999px;border:1px solid var(--gold);background:var(--gold);color:#fff;font-weight:700;cursor:pointer;min-width:230px}
-  #listenBtn.on{background:var(--bad);border-color:var(--bad)}
-  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  .row button{font-family:inherit;font-size:15px;padding:10px 16px;border-radius:999px;border:1px solid #cbbd97;background:var(--card);color:var(--ink);cursor:pointer}
-  .note{font-size:12.5px;opacity:.65;text-align:center;max-width:440px;margin:2px auto 0;line-height:1.5}
+  #malaTxt{text-align:center;font-size:13px;opacity:.75;margin-top:5px}
+  #status{text-align:center;font-size:16px;min-height:24px;margin:10px 0 2px}
+  #status .good{color:var(--ok)} #status .warn{color:var(--bad)}
+  #meterWrap{width:100%;height:6px;background:var(--goldsoft);border-radius:99px;overflow:hidden;margin:8px 0 2px}
+  #meter{height:100%;width:0%;background:var(--ok);transition:width .06s linear}
+  .row{display:flex;gap:10px;width:100%;margin-top:12px}
+  .row button{flex:1;font-family:inherit;font-size:16px;padding:13px 8px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  .row button.primary{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+  .row button:active{transform:scale(.98)}
+  .small{font-size:13px;opacity:.75;text-align:center;margin-top:10px;line-height:1.5}
+  #logWrap{width:100%;margin-top:14px;display:none}
+  #logWrap.open{display:block}
+  #log{width:100%;height:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+  #teachBox{width:100%;background:var(--card);border:1px solid var(--gold);border-radius:14px;padding:14px;margin-top:12px;display:none;text-align:center}
+  #teachBox.open{display:block}
+  #teachBox .big{font-size:19px;margin:4px 0}
+  #teachDots{font-size:22px;letter-spacing:8px;color:var(--gold);min-height:30px}
 </style>
 </head>
 <body>
-<header>
-  <h1>ਸਿਮਰਨ ਕਾਊਂਟਰ</h1>
-  <p class="sub">Simran Counter · recite, I listen and count</p>
-</header>
+<header><h1>ਸਿਮਰਨ · Simran Counter</h1></header>
 <main>
-  <div class="seg" role="tablist">
-    <button id="segMool" class="on">ਮੂਲ ਮੰਤਰ</button>
-    <button id="segWah">ਵਾਹਿਗੁਰੂ ਮੰਤਰ</button>
+  <div class="seg" id="modeSeg">
+    <button id="modeWahe" class="on">ਵਾਹਿਗੁਰੂ</button>
+    <button id="modeMool">ਮੂਲ ਮੰਤਰ</button>
   </div>
 
   <div id="mantar"></div>
 
   <div id="count">0</div>
-  <div id="countLabel">repetitions</div>
-
   <div id="malaWrap">
     <div id="malaBar"><div id="malaFill"></div></div>
-    <div id="malaText">0 of 108 · ਮਾਲਾ 0</div>
+    <div id="malaTxt">ਮਾਲਾ 0 / 108</div>
   </div>
 
-  <div id="status">
-    <span class="pill off" id="statePill">Not listening</span>
-    <span class="pill" id="roundPill">This round: 0 / 9 words</span>
+  <div id="status">…</div>
+  <div id="meterWrap"><div id="meter"></div></div>
+
+  <div id="teachBox">
+    <div class="big" id="teachTitle">Teach the counter your voice</div>
+    <div id="teachDots"></div>
+    <div class="small" id="teachHint"></div>
+    <div class="row"><button id="teachCancel">Cancel</button></div>
   </div>
-  <div id="hearing"></div>
-  <div id="msg"></div>
-</main>
-<footer>
-  <button id="listenBtn">🎙️ Start Listening</button>
+
   <div class="row">
-    <button id="plusBtn">+1 manual</button>
-    <button id="minusBtn">−1</button>
-    <button id="resetBtn">Reset</button>
-    <button id="logBtn">Log</button>
-    <button id="copyLogBtn" style="display:none">Copy log</button>
+    <button id="btnListen" class="primary">Start listening</button>
+    <button id="btnTeach">Teach my voice</button>
   </div>
-  <pre id="logPre" style="display:none;width:100%;max-width:520px;max-height:220px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:10.5px;line-height:1.45;white-space:pre-wrap;word-break:break-all;text-align:left"></pre>
-  <p class="note">Chrome or Edge (phone or desktop) works best. The count updates live as you chant, and a stream-cursor + sequence tracker makes sure each repetition is counted exactly once, even when the recognizer restarts. Your count is saved on this device. If a repetition is ever missed, +1 fixes it.</p>
-</footer>
+  <div class="row">
+    <button id="btnMinus">−1</button>
+    <button id="btnPlus">+1</button>
+    <button id="btnReset">Reset count</button>
+  </div>
+  <div class="row">
+    <button id="btnLog">Log</button>
+    <button id="btnCopy">Copy log</button>
+  </div>
+
+  <div id="logWrap"><div id="log"></div></div>
+
+  <p class="small">The counter learns the sound of <i>your</i> chant once, then counts each
+  time it hears that whole sound again. Nothing is recorded or sent anywhere — it all
+  happens on this phone.<br>
+  iPhone: use Safari, and if the mic seems blocked, turn on Settings → General → Keyboard → Dictation, then allow the mic when asked.</p>
+</main>
 
 <script>
-/* Simran Counter v3 — the Cracker architecture, the one that proved reliable
- * in the field for this owner: ONE recognizer object restarted in place when
- * the platform ends it, a dumb new-tail feeder, and ONE sequence tracker.
- * v2's extra machinery (per-session recognizers, watchdogs, rotation,
- * post-restart absorb, timing gates) each ate or invented counts in real
- * field logs — removed, deliberately.
- *
- *   recognizer events ──► StreamCursor (new-tail positions) ──► MantraCounter ──► UI
- *
- * - StreamCursor credits only token positions of a result slot that have not
- *   been credited before (committedSlotIndex + per-slot credited count, both
- *   monotonic within a stream). Interim growth and final revisions of a slot
- *   therefore never double-feed; a recognizer restart resets the map.
- * - MantraCounter is a forward-only sequence state machine over the known
- *   text; the count and the in-progress round survive recognizer restarts. */
-// === ENGINE START ===
-var MOOL = ['onkar','satnam','kartapurakh','nirbhau','nirvair','akaalmoorat','ajooni','saibhang','gurprasaad'];
-var ALIAS = {
-  'ੴ':'onkar','ਇਕਓਂਕਾਰ':'onkar','ਇਕਓਅੰਕਾਰ':'onkar','ਇੱਕਓਂਕਾਰ':'onkar','ਓਂਕਾਰ':'onkar','ਓਅੰਕਾਰ':'onkar',
-  'ik':'onkar','ek':'onkar','onkar':'onkar','onkaar':'onkar','ikoankar':'onkar','ikankar':'onkar','oankar':'onkar',
-  'ਸਤਿਨਾਮੁ':'satnam','ਸਤਿਨਾਮ':'satnam','ਸਤਨਾਮੁ':'satnam','ਸਤਨਾਮ':'satnam','ਸਤਿ ਨਾਮੁ':'satnam','ਸਤਿ ਨਾਮ':'satnam',
-  'satnam':'satnam','satnaam':'satnam','satinam':'satnam','satinaam':'satnam','sat naam':'satnam','sat nam':'satnam',
-  'ਕਰਤਾਪੁਰਖੁ':'kartapurakh','ਕਰਤਾਪੁਰਖ':'kartapurakh','ਕਰਤਾ ਪੁਰਖੁ':'kartapurakh','ਕਰਤਾ ਪੁਰਖ':'kartapurakh',
-  'kartapurakh':'kartapurakh','karta purakh':'kartapurakh','kartapurkhu':'kartapurakh',
-  'ਨਿਰਭਉ':'nirbhau','ਨਿਰਭਉੁ':'nirbhau','ਨਿਰਭੈ':'nirbhau','nirbhau':'nirbhau','nirbhao':'nirbhau','nirbhay':'nirbhau',
-  'ਨਿਰਵੈਰੁ':'nirvair','ਨਿਰਵੈਰ':'nirvair','nirvair':'nirvair','nirvairu':'nirvair',
-  'ਅਕਾਲਮੂਰਤਿ':'akaalmoorat','ਅਕਾਲਮੂਰਤ':'akaalmoorat','ਅਕਾਲ ਮੂਰਤਿ':'akaalmoorat','ਅਕਾਲ ਮੂਰਤ':'akaalmoorat',
-  'akaalmoorat':'akaalmoorat','akaal moorat':'akaalmoorat','akal murat':'akaalmoorat','akaalmurat':'akaalmoorat',
-  'ਅਜੂਨੀ':'ajooni','ਅਜੂਣੀ':'ajooni','ajooni':'ajooni','ajuni':'ajooni',
-  'ਸੈਭੰ':'saibhang','ਸੈਭੰਗ':'saibhang','ਸੈਭਾਂ':'saibhang','ਸੈਭੰਗੁ':'saibhang',
-  'saibhang':'saibhang','saibhan':'saibhang','saibhangh':'saibhang','saibham':'saibhang',
-  'ਗੁਰਪ੍ਰਸਾਦਿ':'gurprasaad','ਗੁਰਪ੍ਰਸਾਦ':'gurprasaad','ਗੁਰ ਪ੍ਰਸਾਦਿ':'gurprasaad','ਗੁਰ ਪ੍ਰਸਾਦ':'gurprasaad',
-  'gurprasaad':'gurprasaad','gur prasaad':'gurprasaad','gurprasad':'gurprasaad','gur prasad':'gurprasaad',
-  'ਵਾਹਿਗੁਰੂ':'waheguru','ਵਾਹਗੁਰੂ':'waheguru','ਵਾਹਿਗੁਰੂੁ':'waheguru','ਵਾਹਿ ਗੁਰੂ':'waheguru','ਵਾਹ ਗੁਰੂ':'waheguru',
-  'waheguru':'waheguru','wahguru':'waheguru','vaheguru':'waheguru','wahe guru':'waheguru','vahiguru':'waheguru','wah guru':'waheguru',
-  'wash guru':'waheguru','washguru':'waheguru','waa guru':'waheguru','waaguru':'waheguru','wa guru':'waheguru','vaa guru':'waheguru','vah guru':'waheguru'
-};
-function normalizeText(s){
-  return (s || '').normalize('NFC').toLowerCase()
-    .replace(/[॥।॥॥.,;:!?'"“”‘’()\[\]{}·•\-–—]/g, ' ')
-    .replace(/\s+/g, ' ').trim();
-}
-function transcriptToIds(text){
-  var toks = normalizeText(text).split(' ').filter(Boolean);
-  var ids = [];
-  for (var i = 0; i < toks.length; i++){
-    if (i + 1 < toks.length && ALIAS[toks[i] + ' ' + toks[i+1]]) { ids.push(ALIAS[toks[i] + ' ' + toks[i+1]]); i++; }
-    else if (ALIAS[toks[i]]) ids.push(ALIAS[toks[i]]);
-  }
-  return ids;
-}
-// Alternatives may be plain strings or {t, c} (text, confidence).
-function altText(a){ return typeof a === 'string' ? a : (a && a.t) || ''; }
-// On FINAL results only: pick the alternative yielding the most known-mantar
-// tokens, ignoring confidence===0 alternatives (an Android Chrome signature
-// of a duplicated final slot). Interim results never use this — they are
-// locked to alternative 0 so a flickering alternative can't over-credit.
-function bestTextFinal(alternatives){
-  // Some engines report confidence 0 when they don't score at all — only treat
-  // conf-0 as a duplicate signature when a scored alternative exists alongside.
-  var anyScored = alternatives.some(function(alt){ return alt && typeof alt === 'object' && alt.c > 0; });
-  var bestText = '', bestLen = -1;
-  for (var a = 0; a < alternatives.length; a++){
-    var alt = alternatives[a];
-    if (anyScored && alt && typeof alt === 'object' && alt.c === 0) continue;
-    var ids = transcriptToIds(altText(alt));
-    if (ids.length > bestLen){ bestLen = ids.length; bestText = altText(alt); }
-  }
-  return bestText;
-}
-function bestIdsFinal(alternatives){ return transcriptToIds(bestTextFinal(alternatives)); }
+'use strict';
+/* ================= ENGINE (pure logic, no DOM) =================
+   A counter is fed one audio frame every 20 ms: an RMS level and a
+   26-band log spectrum vector. It groups loud frames into "swells"
+   (one breath of sound). A swell whose spectrum matches the taught
+   profile counts as round(swell length / taught chant cycle) chants.
+   Live ticks fire as each cycle completes inside a long swell, so a
+   breath holding 3 chants ticks 3 times, in real time.            */
+/*ENGINE-START*/
+function createSwellDetector(opts){
+  opts = opts || {};
+  var startMul = opts.startMul || 2.2;   // swell starts above floor*startMul
+  var endMul   = opts.endMul   || 1.5;   // swell ends below floor*endMul
+  var startFrames = 3;                   // 60 ms sustained to open a swell
+  var endFrames   = 11;                  // 220 ms quiet to close a swell
+  var floorHist = [];                    // rolling RMS history for the floor
+  var inSwell = false, above = 0, below = 0;
+  var swellFrames = 0, specSum = null, specN = 0, gapBefore = 0, quietRun = 0;
+  var onSwell = opts.onSwell || function(){};
 
-/* Forward-only sequence state machine over the known text. */
-function MantraCounter(mode, nowFn){
-  this.mode = mode; this.now = nowFn || function(){ return Date.now(); };
-  this.count = 0; this.progress = 0;
-  this.lastAdvanceAt = 0; this.lastCompleteAt = -1e18; // gate compares against real completions only
-  this.skipsThisRound = 0; this.lastWasSkip = false;
-}
-MantraCounter.prototype.feedId = function(id){
-  var now = this.now();
-  if (this.mode === 'waheguru'){
-    if (id !== 'waheguru') return 0;
-    this.count++; return 1;
+  function floor(){
+    if (!floorHist.length) return 0.004;
+    var s = floorHist.slice().sort(function(a,b){return a-b;});
+    return Math.max(0.0035, s[Math.floor(s.length*0.10)]);
   }
-  // Mool Mantar — 1-token deletion (skip) is standard DTW-style alignment for
-  // noisy streaming ASR, with hard anchors: word 0 and word 8 can never be
-  // skipped, skips are never consecutive, and at most 2 skips per round.
-  if (this.progress > 0 && now - this.lastAdvanceAt > 9000){ this.progress = 0; this.skipsThisRound = 0; this.lastWasSkip = false; } // stale round expires
-  var complete = false;
-  if (id === MOOL[this.progress]){ this.progress++; this.lastWasSkip = false; complete = this.progress >= MOOL.length; }
-  else if (this.progress >= 1 && !this.lastWasSkip && this.skipsThisRound < 2 &&
-           this.progress + 1 < MOOL.length && id === MOOL[this.progress + 1]){
-    this.progress += 2; this.skipsThisRound++; this.lastWasSkip = true; complete = this.progress >= MOOL.length;
-  }
-  else if (id === MOOL[0] && this.progress > 0){ this.progress = 1; this.skipsThisRound = 0; this.lastWasSkip = false; this.lastAdvanceAt = now; return 0; }
-  else return 0; // noise / out-of-order: ignored, round kept
-  this.lastAdvanceAt = now;
-  if (complete){
-    this.progress = 0; this.skipsThisRound = 0; this.lastWasSkip = false;
-    if (now - this.lastCompleteAt < 1200) return 0; // a re-decoded tail can't complete the round twice
-    this.lastCompleteAt = now; this.count++; return 1;
-  }
-  return 0;
-};
-
-/* New-tail feeder between the recognizer and the counter — the Cracker
- * principle: per result slot, only token positions not yet credited are fed,
- * so interim growth and final revisions of a slot never double-feed, and a
- * recognizer restart (which resets the result list) just resets this map.
- * There is deliberately NO cross-restart absorb: it ate
- * genuine chants in the field (2026-11-29 logs) — with a repeating mantra, a
- * "re-decoded tail" and the next genuine repetition are indistinguishable. */
-function StreamCursor(counter, nowFn){
-  this.counter = counter; this.now = nowFn || function(){ return Date.now(); };
-  this.committedSlotIndex = 0; this.slotCredited = {};
-  // Cumulative-chain state (field logs 2026-11-29): during continuous
-  // chanting this phone's recognizer re-finalizes ONE growing transcript as a
-  // series of final slots, each extending the last. Suppression of re-counts
-  // must be EVIDENCED, so a chain LATCHES only when a final actually extends
-  // its predecessor (token growth with a token prefix, or transcript growth
-  // with a text prefix). While latched, related finals credit only growth
-  // beyond the chain's best token sequence. Independent finals (slow-paced
-  // chanting, no extension) always credit in full; an empty final, a restart,
-  // or an unrelated final unlatches.
-  this.chainOn = false; this.chainIds = null;
-  this.lastFinalIds = null; this.lastFinalText = ''; this.lastFinalAt = 0;
-}
-StreamCursor.prototype.resetStream = function(){
-  this.committedSlotIndex = 0; this.slotCredited = {};
-  this.chainOn = false; this.chainIds = null;
-  this.lastFinalIds = null; this.lastFinalText = ''; this.lastFinalAt = 0;
-};
-function isPrefixIds(prefix, full){
-  if (prefix.length > full.length) return false;
-  for (var p = 0; p < prefix.length; p++) if (prefix[p] !== full[p]) return false;
-  return true;
-}
-// results: [{alternatives:[str,...], isFinal}] — the recognizer's result list slice semantics
-// follow the Web Speech API: resultIndex is the first changed slot.
-StreamCursor.prototype.feedResult = function(resultIndex, results){
-  var credited = 0;
-  var start = Math.max(resultIndex, this.committedSlotIndex);
-  for (var i = start; i < results.length; i++){
-    var r = results[i]; if (!r) continue;
-    // Interim: locked to alternative 0. Final: best alternative (conf-0 ignored).
-    var slotText = r.isFinal ? bestTextFinal(r.alternatives || []) : altText((r.alternatives || [])[0]);
-    var ids = transcriptToIds(slotText);
-    var prev = this.slotCredited[i] || 0;
-    if (r.isFinal){
-      var nowF = this.now();
-      if (!ids.length){
-        this.chainOn = false; this.chainIds = null; this.lastFinalIds = null; this.lastFinalText = '';
-      } else if (this.chainOn){
-        if (isPrefixIds(this.chainIds, ids)){
-          prev = Math.max(prev, this.chainIds.length); // credit only the growth
-          if (ids.length > this.chainIds.length) this.chainIds = ids;
-        } else if (isPrefixIds(ids, this.chainIds)){
-          prev = Math.max(prev, ids.length); // shorter re-decode of the chain — nothing new
-        } else {
-          this.chainOn = false; this.chainIds = ids; // unrelated — independent, credit in full
-        }
-        this.lastFinalIds = ids; this.lastFinalText = slotText; this.lastFinalAt = nowF;
-      } else if (this.lastFinalIds && this.lastFinalIds.length &&
-                 ((ids.length > this.lastFinalIds.length && isPrefixIds(this.lastFinalIds, ids)) ||
-                  (slotText.length > this.lastFinalText.length && slotText.indexOf(this.lastFinalText) === 0))){
-        // First evidenced extension of the previous final — the recognizer is
-        // re-finalizing one growing transcript. Latch the chain; the previous
-        // final's tokens were already credited when it arrived.
-        this.chainOn = true;
-        prev = Math.max(prev, this.lastFinalIds.length);
-        this.chainIds = ids.length > this.lastFinalIds.length ? ids : this.lastFinalIds;
-        this.lastFinalIds = ids; this.lastFinalText = slotText; this.lastFinalAt = nowF;
-      } else if (ids.length && this.lastFinalIds && slotText === this.lastFinalText &&
-                 ids.join(',') === this.lastFinalIds.join(',') && nowF - this.lastFinalAt < 500){
-        prev = ids.length; // identical re-emission burst (<500ms — no human chants twice that fast)
-        this.lastFinalAt = nowF;
-      } else {
-        this.lastFinalIds = ids; this.lastFinalText = slotText; this.lastFinalAt = nowF;
+  function feed(rms, spec){
+    floorHist.push(rms); if (floorHist.length > 500) floorHist.shift();
+    var f = floor();
+    if (!inSwell){
+      quietRun++;
+      if (rms > f*startMul){ if (++above >= startFrames){
+        inSwell = true; swellFrames = above; below = 0;
+        gapBefore = quietRun*0.02; quietRun = 0;
+        specSum = null; specN = 0;
+        if (spec && rms > f*1.8){ specSum = spec.slice(); specN = 1; }
+      }} else above = 0;
+    } else {
+      swellFrames++;
+      if (spec && rms > f*1.8){
+        if (!specSum){ specSum = spec.slice(); specN = 1; }
+        else { for (var i=0;i<spec.length;i++) specSum[i]+=spec[i]; specN = 1 + specN; }
       }
+      if (rms < f*endMul){ if (++below >= endFrames){
+        inSwell = false; above = 0;
+        var dur = (swellFrames-below)*0.02;
+        var vec = null;
+        if (specSum && specN){ vec = specSum.map(function(v){return v/specN;}); }
+        onSwell({dur:dur, spec:vec, gapBefore:gapBefore});
+        swellFrames = 0; below = 0;
+      }} else below = 0;
     }
-    if (ids.length > prev){
-      for (var j = prev; j < ids.length; j++){
-        credited += this.counter.feedId(ids[j]);
-      }
-      this.slotCredited[i] = ids.length;
-    }
-    if (r.isFinal){
-      if (i + 1 > this.committedSlotIndex) this.committedSlotIndex = i + 1;
-    }
+    return f;
   }
-  return credited;
-};
-// === ENGINE END ===
+  return { feed: feed, floor: floor, inSwell: function(){ return inSwell; },
+           swellSeconds: function(){ return swellFrames*0.02; } };
+}
 
-(function(){
-  var MOOL_DISPLAY = ['ੴ','ਸਤਿਨਾਮੁ','ਕਰਤਾਪੁਰਖੁ','ਨਿਰਭਉ','ਨਿਰਵੈਰੁ','ਅਕਾਲਮੂਰਤਿ','ਅਜੂਨੀ','ਸੈਭੰ','ਗੁਰਪ੍ਰਸਾਦਿ'];
-  var store = {
-    get mode(){ try { return localStorage.getItem('simran:mode') || 'mool'; } catch(e){ return 'mool'; } },
-    set mode(v){ try { localStorage.setItem('simran:mode', v); } catch(e){} },
-    loadCount: function(m){ try { return parseInt(localStorage.getItem('simran:count:' + m) || '0', 10) || 0; } catch(e){ return 0; } },
-    saveCount: function(m, c){ try { localStorage.setItem('simran:count:' + m, String(c)); } catch(e){} }
+function specCosine(a, b){
+  if (!a || !b) return 0;
+  var d=0, na=0, nb=0;
+  for (var i=0;i<a.length;i++){ d+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; }
+  return (na && nb) ? d/Math.sqrt(na*nb) : 0;
+}
+
+function createCounter(profile, hooks){
+  // profile: {dur: taught chant seconds, gap: taught gap seconds, spec: taught spectrum}
+  var cycle = profile.dur + profile.gap;
+  var liveTicks = 0, swellSpec = null, swellN = 0, matched = false;
+  var det = createSwellDetector({ onSwell: function(sw){
+    var n = 0;
+    if (sw.dur >= 0.30){
+      var c = specCosine(sw.spec, profile.spec);
+      if (c >= 0.90) n = Math.max(1, Math.round((sw.dur + profile.gap)/cycle));
+      hooks.onSwellEnd && hooks.onSwellEnd(sw, c, n);
+    } else hooks.onSwellEnd && hooks.onSwellEnd(sw, 0, 0);
+    var delta = n - liveTicks;
+    if (delta !== 0) hooks.onCount(delta, 'final');
+    liveTicks = 0; swellSpec = null; swellN = 0; matched = false;
+  }});
+  var rawFeed = det.feed;
+  det.feed = function(rms, spec){
+    var f = rawFeed(rms, spec);
+    if (det.inSwell()){
+      if (spec && rms > f*1.8){
+        if (!swellSpec){ swellSpec = spec.slice(); swellN = 1; }
+        else { for (var i=0;i<spec.length;i++) swellSpec[i]+=spec[i]; swellN++; }
+      }
+      var el = det.swellSeconds();
+      if (swellSpec && swellN >= 5){
+        var avg = swellSpec.map(function(v){ return v/swellN; });
+        matched = specCosine(avg, profile.spec) >= 0.90;
+      }
+      var should = matched ? Math.floor((el + profile.gap)/cycle) : 0;
+      if (should > liveTicks){ hooks.onCount(should-liveTicks, 'live'); liveTicks = should; }
+    }
+    return f;
   };
-  var counter = new MantraCounter(store.mode);
-  counter.count = store.loadCount(counter.mode);
-  var cursor = new StreamCursor(counter);
-  var listening = false, recog = null, wakeLock = null;
-  // ---- diagnostic event log (field debugging: what does THIS phone's recognizer actually deliver?) ----
-  var LOG = [];
-  function logEv(s){
-    var line = new Date().toISOString().substr(11, 12) + ' ' + s;
-    LOG.push(line); if (LOG.length > 600) LOG.shift();
-    try { console.log('[simran]', line); } catch(e){}
-    var el = document.getElementById('logPre');
-    if (el && logOpen) el.textContent = LOG.join('\n');
-  }
-  var logOpen = false;
+  return det;
+}
+/*ENGINE-END*/
 
-  var mantarEl = document.getElementById('mantar'), countEl = document.getElementById('count');
-  var malaFill = document.getElementById('malaFill'), malaText = document.getElementById('malaText');
-  var statePill = document.getElementById('statePill'), roundPill = document.getElementById('roundPill');
-  var hearing = document.getElementById('hearing'), msg = document.getElementById('msg');
-  var listenBtn = document.getElementById('listenBtn');
-  var segMool = document.getElementById('segMool'), segWah = document.getElementById('segWah');
+/* ================= PAGE ================= */
+var MOOL_HTML = '<span class="ik">ੴ</span> ਸਤਿਨਾਮੁ ਕਰਤਾਪੁਰਖੁ ਨਿਰਭਉ ਨਿਰਵੈਰੁ ਅਕਾਲਮੂਰਤਿ ਅਜੂਨੀ ਸੈਭੰ ਗੁਰਪ੍ਰਸਾਦਿ ॥';
+var WAHE_HTML = 'ਵਾਹਿਗੁਰੂ';
+var MODES = {
+  wahe: { label:'ਵਾਹਿਗੁਰੂ', html:WAHE_HTML, teachN:5, hint:'Chant ਵਾਹਿਗੁਰੂ slowly, 5 times, with your natural pause between each one.' },
+  mool: { label:'ਮੂਲ ਮੰਤਰ', html:MOOL_HTML, teachN:2, hint:'Chant the full Mool Mantar 2 times, with your natural pause between rounds.' }
+};
+var mode = 'wahe';
+var counts = JSON.parse(localStorage.getItem('simran-v4-counts') || '{"wahe":0,"mool":0}');
+var profiles = JSON.parse(localStorage.getItem('simran-v4-profiles') || '{}');
 
-  function render(){
-    segMool.classList.toggle('on', counter.mode === 'mool');
-    segWah.classList.toggle('on', counter.mode === 'waheguru');
-    if (counter.mode === 'mool'){
-      mantarEl.className = '';
-      mantarEl.innerHTML = MOOL_DISPLAY.map(function(w, i){
-        var cls = 'w' + (i === 0 ? ' ik' : '') + (i < counter.progress ? ' done' : '') + (i === counter.progress && listening ? ' cur' : '');
-        return '<span class="' + cls + '">' + w + '</span>';
-      }).join(' ') + ' ॥';
-      roundPill.textContent = 'This round: ' + counter.progress + ' / 9 words';
-      roundPill.style.display = '';
-    } else {
-      mantarEl.className = 'single';
-      mantarEl.innerHTML = '<span class="w">ਵਾਹਿਗੁਰੂ</span>';
-      roundPill.style.display = 'none';
-    }
-    countEl.textContent = counter.count;
-    var inMala = counter.count % 108;
-    malaFill.style.width = (inMala / 108 * 100) + '%';
-    malaText.textContent = inMala + ' of 108 · ਮਾਲਾ ' + Math.floor(counter.count / 108);
-    statePill.className = 'pill ' + (listening ? 'live' : 'off');
-    statePill.textContent = listening ? '● Listening' : 'Not listening';
-  }
-  function persist(){ store.saveCount(counter.mode, counter.count); }
-  function setMode(m){
-    if (counter.mode === m) return;
-    persist();
-    counter = new MantraCounter(m);
-    counter.count = store.loadCount(m);
-    cursor = new StreamCursor(counter);
-    store.mode = m;
-    hearing.textContent = ''; msg.textContent = '';
-    render();
-  }
-  segMool.addEventListener('click', function(){ setMode('mool'); });
-  segWah.addEventListener('click', function(){ setMode('waheguru'); });
-  document.getElementById('plusBtn').addEventListener('click', function(){ counter.count++; persist(); render(); });
-  document.getElementById('minusBtn').addEventListener('click', function(){ if (counter.count > 0) counter.count--; persist(); render(); });
-  document.getElementById('resetBtn').addEventListener('click', function(){
-    if (confirm('Reset the count for this mantar to 0?')) { counter.count = 0; counter.progress = 0; persist(); render(); }
-  });
-  document.getElementById('logBtn').addEventListener('click', function(){
-    logOpen = !logOpen;
-    var pre = document.getElementById('logPre');
-    pre.style.display = logOpen ? 'block' : 'none';
-    document.getElementById('copyLogBtn').style.display = logOpen ? '' : 'none';
-    if (logOpen) pre.textContent = LOG.join('\n');
-  });
-  document.getElementById('copyLogBtn').addEventListener('click', function(){
-    var text = LOG.join('\n');
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ msg.textContent = 'Log copied — paste it to me in chat.'; });
-  });
+var $ = function(id){ return document.getElementById(id); };
+var logLines = [];
+function log(msg){
+  var line = new Date().toLocaleTimeString() + '  ' + msg;
+  logLines.push(line); if (logLines.length > 300) logLines.shift();
+  $('log').textContent = logLines.join('\n');
+  $('log').scrollTop = 1e9;
+}
+function render(){
+  $('mantar').innerHTML = MODES[mode].html;
+  $('count').textContent = counts[mode];
+  var inMala = counts[mode] % 108;
+  $('malaFill').style.width = (inMala/108*100) + '%';
+  $('malaTxt').textContent = 'ਮਾਲਾ ' + inMala + ' / 108 · ਕੁੱਲ ' + counts[mode];
+  $('modeWahe').classList.toggle('on', mode==='wahe');
+  $('modeMool').classList.toggle('on', mode==='mool');
+}
+function saveCounts(){ localStorage.setItem('simran-v4-counts', JSON.stringify(counts)); }
+function setStatus(html){ $('status').innerHTML = html; }
+function bump(delta, why){
+  if (!delta) return;
+  counts[mode] += delta; if (counts[mode] < 0) counts[mode] = 0;
+  saveCounts(); render();
+  if (delta > 0 && navigator.vibrate) navigator.vibrate(25);
+  log((delta>0?'+':'') + delta + ' (' + why + ') → ' + counts[mode]);
+}
 
-  // ---------- recognizer: the Cracker pattern, verbatim in structure ----------
-  // ONE recognizer object for the whole listening run. When the platform ends
-  // it (Android ends sessions every few seconds), onend restarts the SAME
-  // object immediately and the feeder's slot map resets — a restart is
-  // invisible to the counter. No watchdogs, no rotation, no absorb: every
-  // extra mechanism added on top of this in v2 ate or invented counts.
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function startRecog(){
-    if (!SR){
-      msg.textContent = 'This browser cannot listen — speech recognition is not offered here. Open this page in Chrome. Manual +1 still works.';
-      return;
-    }
-    cursor.resetStream();
-    recog = new SR();
-    recog.lang = 'pa-IN';
-    recog.continuous = true;
-    recog.interimResults = true;
-    recog.onresult = function(ev){
-      var results = [];
-      for (var i = 0; i < ev.results.length; i++){
-        var alts = [];
-        for (var a = 0; a < ev.results[i].length; a++) alts.push({ t: ev.results[i][a].transcript, c: ev.results[i][a].confidence });
-        results.push({ alternatives: alts, isFinal: ev.results[i].isFinal });
-      }
-      var last = results[results.length - 1];
-      if (last && last.alternatives[0]) hearing.textContent = (last.isFinal ? 'Heard: ' : 'Listening… ') + altText(last.alternatives[0]).trim();
-      var before = counter.count, beforeProg = counter.progress;
-      var creditedNow = cursor.feedResult(ev.resultIndex, results);
-      logEv('RESULT idx' + ev.resultIndex + ' slots' + results.length +
-        ' last=' + (last ? (last.isFinal ? 'FIN' : 'int') + ' "' + altText(last.alternatives[0]).trim().slice(0, 60) + '"' : '-') +
-        ' credited=' + creditedNow + ' count ' + before + '->' + counter.count + ' prog ' + beforeProg + '->' + counter.progress);
-      if (counter.count !== before){ persist(); if (navigator.vibrate) navigator.vibrate(30); }
-      render();
-    };
-    recog.onend = function(){
-      if (!listening) return;
-      logEv('RESTART (recognizer ended)');
-      cursor.resetStream();
-      try { recog.start(); } catch(e){
-        // the object is dead — rebuild it once, the Cracker loop continues
-        logEv('REBUILD recognizer');
-        recog = null; startRecog();
-      }
-    };
-    recog.onerror = function(e){
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
-        logEv('ERROR ' + e.error);
-        var isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        msg.textContent = isiOS
-          ? '🎙️ iPhone blocked the mic/listening. Check: 1) You are in Safari (listening does not work in Chrome or in-app browsers on iPhone). 2) Settings → General → Keyboard → Dictation is ON. 3) When Safari asks, tap Allow. Then tap Start Listening again.'
-          : '🎙️ Mic is blocked for this site. Allow microphone access in the browser site settings, then tap Start Listening again.';
-        stopListen();
-      } else if (e.error === 'audio-capture'){
-        msg.textContent = '🎙️ No microphone found — check the mic, then tap Start Listening again.';
-        stopListen();
-      } else if (e.error === 'network'){
-        msg.textContent = '🎙️ Speech service unreachable — check the internet connection, then tap Start Listening again.';
-        stopListen();
-      }
-    };
-    logEv('START listening');
-    try { recog.start(); } catch(e){}
+/* ---- audio ---- */
+var actx = null, analyser = null, stream = null, timer = null, wakeLock = null;
+var bandBins = null; // analyser bin ranges for 26 log bands
+function makeBands(){
+  var sr = actx.sampleRate, n = analyser.frequencyBinCount, hzPerBin = (sr/2)/n;
+  function hz2mel(f){ return 2595*Math.log10(1+f/700); }
+  function mel2hz(m){ return 700*(Math.pow(10, m/2595)-1); }
+  var lo = hz2mel(300), hi = hz2mel(8000), bands = [];
+  for (var i=0;i<26;i++){
+    var a = Math.max(1, Math.floor(mel2hz(lo+(hi-lo)*i/26)/hzPerBin));
+    var b = Math.max(a+1, Math.floor(mel2hz(lo+(hi-lo)*(i+1)/26)/hzPerBin));
+    bands.push([a, Math.min(n, b)]);
   }
-  function stopRecog(){
-    if (recog){ recog.onend = null; recog.onresult = null; try { recog.stop(); } catch(e){} recog = null; }
-  }
-  function keepAwake(on){
-    try {
-      if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ wakeLock = w; }).catch(function(){});
-      else if (wakeLock){ wakeLock.release(); wakeLock = null; }
-    } catch(e){}
-  }
-  function startListen(){
+  return bands;
+}
+var listening = false, teaching = false, teachGot = [], activeFeed = null;
+
+function startAudio(){
+  if (actx) { actx.resume(); return Promise.resolve(); }
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false } })
+  .then(function(s){
+    stream = s;
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    var src = actx.createMediaStreamSource(s);
+    analyser = actx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.3;
+    src.connect(analyser);
+    bandBins = makeBands();
+    var td = new Float32Array(analyser.fftSize), fd = new Uint8Array(analyser.frequencyBinCount);
+    timer = setInterval(function(){
+      analyser.getFloatTimeDomainData(td);
+      var sum = 0; for (var i=0;i<td.length;i++) sum += td[i]*td[i];
+      var rms = Math.sqrt(sum/td.length);
+      analyser.getByteFrequencyData(fd);
+      var spec = [];
+      for (var b=0;b<26;b++){
+        var a = bandBins[b][0], e = bandBins[b][1], m = 0;
+        for (var j=a;j<e;j++) m += fd[j];
+        spec.push(Math.log(m/Math.max(1,(e-a)) + 1));
+      }
+      $('meter').style.width = Math.min(100, rms*450) + '%';
+      if (activeFeed) activeFeed(rms, spec);
+    }, 20);
+  });
+}
+function wantWake(on){
+  if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ wakeLock = w; }).catch(function(){});
+  if (!on && wakeLock){ wakeLock.release(); wakeLock = null; }
+}
+
+/* ---- teaching ---- */
+function startTeach(){
+  if (listening) stopListen();
+  startAudio().then(function(){
+    teaching = true; teachGot = [];
+    $('teachBox').classList.add('open');
+    $('teachTitle').textContent = 'Teach the counter your ' + MODES[mode].label;
+    $('teachHint').textContent = MODES[mode].hint;
+    drawTeachDots();
+    setStatus('Teaching… chant now');
+    wantWake(true);
+    var det = createSwellDetector({ onSwell: function(sw){
+      if (!teaching) return;
+      if (sw.dur < 0.30 || !sw.spec){ log('teach: ignored a short/quiet sound (' + sw.dur.toFixed(2) + 's)'); return; }
+      teachGot.push(sw); drawTeachDots();
+      log('teach: heard ' + teachGot.length + ' — ' + sw.dur.toFixed(2) + 's');
+      if (teachGot.length >= MODES[mode].teachN) finishTeach();
+    }});
+    activeFeed = det.feed;
+  }).catch(micFail);
+}
+function drawTeachDots(){
+  var n = MODES[mode].teachN, s = '';
+  for (var i=0;i<n;i++) s += (i < teachGot.length ? '●' : '○');
+  $('teachDots').textContent = s;
+}
+function finishTeach(){
+  teaching = false; activeFeed = null;
+  var durs = teachGot.map(function(s){ return s.dur; }).sort(function(a,b){return a-b;});
+  var gaps = teachGot.map(function(s){ return s.gapBefore; }).filter(function(g){ return g > 0.05 && g < 10; }).sort(function(a,b){return a-b;});
+  var spec = null;
+  teachGot.forEach(function(sw){
+    if (!spec) spec = sw.spec.slice();
+    else for (var i=0;i<spec.length;i++) spec[i] += sw.spec[i];
+  });
+  profiles[mode] = {
+    dur: durs[Math.floor(durs.length/2)],
+    gap: gaps.length ? gaps[Math.floor(gaps.length/2)] : durs[Math.floor(durs.length/2)]*0.8,
+    spec: spec
+  };
+  localStorage.setItem('simran-v4-profiles', JSON.stringify(profiles));
+  $('teachBox').classList.remove('open');
+  log('teach: profile saved — chant ' + profiles[mode].dur.toFixed(2) + 's, gap ' + profiles[mode].gap.toFixed(2) + 's');
+  setStatus('<span class="good">Learned your voice ✓</span> — press Start listening');
+  wantWake(false);
+}
+$('teachCancel').onclick = function(){
+  teaching = false; activeFeed = null; wantWake(false);
+  $('teachBox').classList.remove('open'); setStatus('Teaching cancelled');
+};
+
+/* ---- listening ---- */
+function startListen(){
+  var p = profiles[mode];
+  if (!p){ setStatus('<span class="warn">Teach me your voice first</span> — tap “Teach my voice”'); return; }
+  startAudio().then(function(){
     listening = true;
-    listenBtn.textContent = '⏹ Stop Listening'; listenBtn.classList.add('on');
-    msg.textContent = '';
-    keepAwake(true);
-    // Ask for the microphone FIRST through getUserMedia — this is what makes
-    // the permission prompt appear reliably on iPhone/Safari (and primes it
-    // everywhere else). The stream is released immediately; the recognizer
-    // opens its own.
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-      navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
-        stream.getTracks().forEach(function(t){ t.stop(); });
-        logEv('MIC permission granted');
-        if (listening) startRecog();
-        render();
-      }).catch(function(err){
-        logEv('MIC permission failed: ' + (err && err.name));
-        var isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        msg.textContent = isiOS
-          ? '🎙️ iPhone did not give mic permission. In Safari: tap the AA button in the address bar → Website Settings → Microphone → Allow, and check Settings → General → Keyboard → Dictation is ON. Then tap Start Listening again.'
-          : '🎙️ Mic permission was not given. Allow the microphone for this site, then tap Start Listening again.';
-        stopListen();
-      });
-    } else {
-      startRecog();
-    }
-    render();
-  }
-  function stopListen(){
-    listening = false; stopRecog(); keepAwake(false);
-    listenBtn.textContent = '🎙️ Start Listening'; listenBtn.classList.remove('on');
-    render();
-  }
-  listenBtn.addEventListener('click', function(){ listening ? stopListen() : startListen(); });
-  document.addEventListener('visibilitychange', function(){
-    if (document.visibilityState === 'visible' && listening) keepAwake(true);
-  });
+    $('btnListen').textContent = 'Stop';
+    setStatus('Listening…');
+    wantWake(true);
+    var counter = createCounter(p, {
+      onCount: function(d, why){ bump(d, why==='live' ? 'chant (live)' : 'chant'); },
+      onSwellEnd: function(sw, c, n){
+        if (sw.dur >= 0.30)
+          log('swell ' + sw.dur.toFixed(2) + 's · match ' + (c ? c.toFixed(2) : '—') + ' · counted ' + n);
+      }
+    });
+    activeFeed = counter.feed;
+    log('listening (' + MODES[mode].label + ') — chant ' + p.dur.toFixed(2) + 's, cycle ' + (p.dur+p.gap).toFixed(2) + 's');
+  }).catch(micFail);
+}
+function stopListen(){
+  listening = false; activeFeed = null;
+  $('btnListen').textContent = 'Start listening';
+  setStatus('Stopped'); wantWake(false);
+}
+function micFail(e){
+  log('mic error: ' + (e && e.message || e));
+  setStatus('<span class="warn">Mic blocked</span> — allow microphone for this site, then try again');
+}
+$('btnListen').onclick = function(){ listening ? stopListen() : startListen(); };
+$('btnTeach').onclick = startTeach;
+$('btnPlus').onclick = function(){ bump(1, 'manual'); };
+$('btnMinus').onclick = function(){ bump(-1, 'manual'); };
+$('btnReset').onclick = function(){ counts[mode] = 0; saveCounts(); render(); log('count reset'); };
+$('btnLog').onclick = function(){ $('logWrap').classList.toggle('open'); };
+$('btnCopy').onclick = function(){
+  var txt = logLines.join('\n');
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ setStatus('Log copied ✓'); });
+};
+$('modeWahe').onclick = function(){ if (mode!=='wahe'){ mode='wahe'; if (listening) stopListen(); render(); setStatus('ਵਾਹਿਗੁਰੂ mode'); } };
+$('modeMool').onclick = function(){ if (mode!=='mool'){ mode='mool'; if (listening) stopListen(); render(); setStatus('ਮੂਲ ਮੰਤਰ mode'); } };
 
-  render();
-})();
+render();
+setStatus(profiles[mode] ? 'Ready — press Start listening' : 'First, tap “Teach my voice” so I learn your chant');
+log('Simran Counter v4 (fresh build) ready');
 </script>
 </body>
 </html>
