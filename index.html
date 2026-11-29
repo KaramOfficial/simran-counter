@@ -86,23 +86,19 @@
 </footer>
 
 <script>
-/* Simran Counter v2 — the standard production pattern for fixed-text counting
- * (streaming ASR + constrained vocabulary + monotonic sequence state machine,
- * the pattern used by production keyword-spotting / chant & dictation counters):
+/* Simran Counter v3 — the Cracker architecture, the one that proved reliable
+ * in the field for this owner: ONE recognizer object restarted in place when
+ * the platform ends it, a dumb new-tail feeder, and ONE sequence tracker.
+ * v2's extra machinery (per-session recognizers, watchdogs, rotation,
+ * post-restart absorb, timing gates) each ate or invented counts in real
+ * field logs — removed, deliberately.
  *
- *   recognizer events ──► StreamCursor ──► onTokens(ids) ──► MantraCounter ──► UI
+ *   recognizer events ──► StreamCursor (new-tail positions) ──► MantraCounter ──► UI
  *
- * - ONE token interface: every recognizer (Web Speech today; a WASM streaming
- *   spotter can plug into the same interface later) feeds tokens through
- *   StreamCursor.feedResult(sessionId, resultIndex, results).
- * - StreamCursor is the dedup layer: per-session cursor (committedSlotIndex +
- *   per-slot credited-token count, both monotonic). Interim results credit
- *   tokens the moment they appear (real-time count); the later final for the
- *   same slot finds those positions already credited and adds nothing.
- *   Re-delivered finals, revised interims and stale sessions cannot re-credit.
- * - A brand-new recognizer object per session (never restart a used one), a
- *   watchdog that rebuilds a stalled recognizer, and a post-restart overlap
- *   absorber for the tail audio a fresh session re-decodes.
+ * - StreamCursor credits only token positions of a result slot that have not
+ *   been credited before (committedSlotIndex + per-slot credited count, both
+ *   monotonic within a stream). Interim growth and final revisions of a slot
+ *   therefore never double-feed; a recognizer restart resets the map.
  * - MantraCounter is a forward-only sequence state machine over the known
  *   text; the count and the in-progress round survive recognizer restarts. */
 // === ENGINE START ===
@@ -165,18 +161,14 @@ function bestIdsFinal(alternatives){ return transcriptToIds(bestTextFinal(altern
 function MantraCounter(mode, nowFn){
   this.mode = mode; this.now = nowFn || function(){ return Date.now(); };
   this.count = 0; this.progress = 0;
-  this.lastAdvanceAt = 0; this.lastCompleteAt = 0; this.lastWaheguruAt = 0;
+  this.lastAdvanceAt = 0; this.lastCompleteAt = -1e18; // gate compares against real completions only
   this.skipsThisRound = 0; this.lastWasSkip = false;
 }
-MantraCounter.prototype.feedId = function(id, firstOfDelivery){
+MantraCounter.prototype.feedId = function(id){
   var now = this.now();
   if (this.mode === 'waheguru'){
     if (id !== 'waheguru') return 0;
-    // Refractory gate applies BETWEEN deliveries (a duplicate final of the same
-    // utterance), never inside one delivery — a single transcript can legitimately
-    // carry several chants at the same millisecond (field log, 2026-11-29).
-    if (firstOfDelivery !== false && now - this.lastWaheguruAt < 180) return 0;
-    this.lastWaheguruAt = now; this.count++; return 1;
+    this.count++; return 1;
   }
   // Mool Mantar — 1-token deletion (skip) is standard DTW-style alignment for
   // noisy streaming ASR, with hard anchors: word 0 and word 8 can never be
@@ -199,32 +191,27 @@ MantraCounter.prototype.feedId = function(id, firstOfDelivery){
   return 0;
 };
 
-/* Dedup layer between any recognizer and the counter. */
+/* New-tail feeder between the recognizer and the counter — the Cracker
+ * principle: per result slot, only token positions not yet credited are fed,
+ * so interim growth and final revisions of a slot never double-feed, and a
+ * recognizer restart (which resets the result list) just resets this map.
+ * There is deliberately NO cross-restart absorb and NO timing gate: both ate
+ * genuine chants in the field (2026-11-29 logs) — with a repeating mantra, a
+ * "re-decoded tail" and the next genuine repetition are indistinguishable. */
 function StreamCursor(counter, nowFn){
   this.counter = counter; this.now = nowFn || function(){ return Date.now(); };
-  this.sessionId = 0; this.committedSlotIndex = 0; this.slotCredited = {};
-  this.ring = [];        // last credited {id, t} across sessions
-  this.absorb = [];      // ids a fresh session may re-decode from the tail — absorb, don't credit
+  this.committedSlotIndex = 0; this.slotCredited = {};
   this.lastFinalIds = null; // token array of the previous final slot (cumulative-slot guard)
   this.lastFinalAt = 0;
 }
-StreamCursor.prototype.beginSession = function(){
-  this.sessionId++;
+StreamCursor.prototype.resetStream = function(){
   this.committedSlotIndex = 0; this.slotCredited = {}; this.lastFinalIds = null; this.lastFinalAt = 0;
-  var now = this.now(), tail = [];
-  for (var i = this.ring.length - 1; i >= 0; i--){
-    if (now - this.ring[i].t <= 4000) tail.unshift(this.ring[i].id); else break;
-  }
-  this.absorb = tail.slice(-9);
-  return this.sessionId;
 };
 // results: [{alternatives:[str,...], isFinal}] — the recognizer's result list slice semantics
 // follow the Web Speech API: resultIndex is the first changed slot.
-StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
-  if (sessionId !== this.sessionId) return 0; // stale session event — ignore
+StreamCursor.prototype.feedResult = function(resultIndex, results){
   var credited = 0;
   var start = Math.max(resultIndex, this.committedSlotIndex);
-  var firstOfDelivery = true;
   for (var i = start; i < results.length; i++){
     var r = results[i]; if (!r) continue;
     // Interim: locked to alternative 0. Final: best alternative (conf-0 ignored).
@@ -250,15 +237,7 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
     }
     if (ids.length > prev){
       for (var j = prev; j < ids.length; j++){
-        var id = ids[j];
-        if (this.absorb.length){
-          if (id === this.absorb[0]){ this.absorb.shift(); continue; }
-          this.absorb = []; // diverged — genuine new speech
-        }
-        credited += this.counter.feedId(id, firstOfDelivery);
-        firstOfDelivery = false;
-        this.ring.push({ id: id, t: this.now() });
-        if (this.ring.length > 40) this.ring.shift();
+        credited += this.counter.feedId(ids[j]);
       }
       this.slotCredited[i] = ids.length;
     }
@@ -282,13 +261,12 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
   var counter = new MantraCounter(store.mode);
   counter.count = store.loadCount(counter.mode);
   var cursor = new StreamCursor(counter);
-  var listening = false, recog = null, wakeLock = null, watchdog = null, lastEventAt = 0, restartTimer = null;
-  var sessionStartAt = 0, audioStarted = false, lastInterimAt = 0, startupRetries = 0, lastLifecycleAt = 0;
+  var listening = false, recog = null, wakeLock = null;
   // ---- diagnostic event log (field debugging: what does THIS phone's recognizer actually deliver?) ----
   var LOG = [];
   function logEv(s){
     var line = new Date().toISOString().substr(11, 12) + ' ' + s;
-    LOG.push(line); if (LOG.length > 300) LOG.shift();
+    LOG.push(line); if (LOG.length > 600) LOG.shift();
     try { console.log('[simran]', line); } catch(e){}
     var el = document.getElementById('logPre');
     if (el && logOpen) el.textContent = LOG.join('\n');
@@ -332,7 +310,6 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
     counter = new MantraCounter(m);
     counter.count = store.loadCount(m);
     cursor = new StreamCursor(counter);
-    if (listening){ cursor.beginSession(); }
     store.mode = m;
     hearing.textContent = ''; msg.textContent = '';
     render();
@@ -356,53 +333,51 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ msg.textContent = 'Log copied — paste it to me in chat.'; });
   });
 
-  // ---------- recognizer lifecycle: a NEW object per session, never reused ----------
+  // ---------- recognizer: the Cracker pattern, verbatim in structure ----------
+  // ONE recognizer object for the whole listening run. When the platform ends
+  // it (Android ends sessions every few seconds), onend restarts the SAME
+  // object immediately and the feeder's slot map resets — a restart is
+  // invisible to the counter. No watchdogs, no rotation, no absorb: every
+  // extra mechanism added on top of this in v2 ate or invented counts.
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function startRecog(){
     if (!SR){
-      msg.textContent = 'This browser cannot listen — speech recognition is not offered here. Open this page in Chrome or Edge. Manual +1 still works.';
+      msg.textContent = 'This browser cannot listen — speech recognition is not offered here. Open this page in Chrome. Manual +1 still works.';
       return;
     }
-    if (recog) return; // one live recognizer at a time — a second one would double-feed the counter
-    var sid = cursor.beginSession();
-    var r = new SR();
-    recog = r;
-    r.lang = 'pa-IN';
-    r.continuous = true;
-    r.interimResults = true;
-    r.maxAlternatives = 3;
-    lastEventAt = Date.now(); sessionStartAt = Date.now(); audioStarted = false; lastInterimAt = 0; lastLifecycleAt = Date.now();
-    logEv('START session ' + sid);
-    r.onstart = function(){ audioStarted = true; lastLifecycleAt = Date.now(); };
-    r.onaudiostart = function(){ audioStarted = true; lastLifecycleAt = Date.now(); };
-    r.onspeechstart = function(){ lastLifecycleAt = Date.now(); };
-    r.onresult = function(ev){
-      if (recog !== r) return; // event from a torn-down recognizer
-      lastEventAt = Date.now(); lastLifecycleAt = Date.now(); startupRetries = 0;
-      var results = [], sawInterim = false, sawFinal = false;
+    cursor.resetStream();
+    recog = new SR();
+    recog.lang = 'pa-IN';
+    recog.continuous = true;
+    recog.interimResults = true;
+    recog.onresult = function(ev){
+      var results = [];
       for (var i = 0; i < ev.results.length; i++){
         var alts = [];
         for (var a = 0; a < ev.results[i].length; a++) alts.push({ t: ev.results[i][a].transcript, c: ev.results[i][a].confidence });
         results.push({ alternatives: alts, isFinal: ev.results[i].isFinal });
-        if (ev.results[i].isFinal) sawFinal = true; else sawInterim = true;
       }
-      if (sawFinal) lastInterimAt = 0; else if (sawInterim) lastInterimAt = Date.now();
       var last = results[results.length - 1];
       if (last && last.alternatives[0]) hearing.textContent = (last.isFinal ? 'Heard: ' : 'Listening… ') + altText(last.alternatives[0]).trim();
       var before = counter.count, beforeProg = counter.progress;
-      var creditedNow = cursor.feedResult(sid, ev.resultIndex, results);
-      logEv('RESULT s' + sid + ' idx' + ev.resultIndex + ' slots' + results.length +
+      var creditedNow = cursor.feedResult(ev.resultIndex, results);
+      logEv('RESULT idx' + ev.resultIndex + ' slots' + results.length +
         ' last=' + (last ? (last.isFinal ? 'FIN' : 'int') + ' "' + altText(last.alternatives[0]).trim().slice(0, 60) + '"' : '-') +
         ' credited=' + creditedNow + ' count ' + before + '->' + counter.count + ' prog ' + beforeProg + '->' + counter.progress);
       if (counter.count !== before){ persist(); if (navigator.vibrate) navigator.vibrate(30); }
       render();
     };
-    r.onend = function(){
-      logEv('END session ' + sid);
-      if (recog === r) recog = null;
-      if (listening) scheduleRestart(300);
+    recog.onend = function(){
+      if (!listening) return;
+      logEv('RESTART (recognizer ended)');
+      cursor.resetStream();
+      try { recog.start(); } catch(e){
+        // the object is dead — rebuild it once, the Cracker loop continues
+        logEv('REBUILD recognizer');
+        recog = null; startRecog();
+      }
     };
-    r.onerror = function(e){
+    recog.onerror = function(e){
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
         logEv('ERROR ' + e.error);
         var isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -414,19 +389,15 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
         msg.textContent = '🎙️ No microphone found — check the mic, then tap Start Listening again.';
         stopListen();
       } else if (e.error === 'network'){
-        msg.textContent = '🎙️ Speech service unreachable — check the internet connection. Listening will keep retrying on its own.';
-        // onend follows and the restart loop recovers when the network returns
+        msg.textContent = '🎙️ Speech service unreachable — check the internet connection, then tap Start Listening again.';
+        stopListen();
       }
     };
-    try { r.start(); } catch(e){ recog = null; if (listening) scheduleRestart(500); }
+    logEv('START listening');
+    try { recog.start(); } catch(e){}
   }
-  function scheduleRestart(ms){
-    if (!listening || restartTimer) return;
-    restartTimer = setTimeout(function(){ restartTimer = null; if (listening) startRecog(); }, ms);
-  }
-  function teardownRecog(){
-    if (recog){ var r = recog; recog = null; r.onend = null; r.onresult = null; try { r.abort(); } catch(e){} }
-    if (restartTimer){ clearTimeout(restartTimer); restartTimer = null; }
+  function stopRecog(){
+    if (recog){ recog.onend = null; recog.onresult = null; try { recog.stop(); } catch(e){} recog = null; }
   }
   function keepAwake(on){
     try {
@@ -461,37 +432,15 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
       startRecog();
     }
     render();
-    // Watchdogs (split, so clean silence is never mistaken for a stall):
-    // 1) startup: audio never started within 2.5s -> rebuild, escalating backoff.
-    // 2) stuck interim: an interim result that never finalizes/ends for 4s -> rebuild.
-    // 3) proactive rotation at ~50s during a quiet round boundary, so the
-    //    platform's ~60s session ceiling never slices through a chant.
-    watchdog = setInterval(function(){
-      if (!listening || !recog) return;
-      var now = Date.now();
-      if (!audioStarted && now - lastLifecycleAt > 2500 && now - sessionStartAt > 2500){
-        var delays = [300, 1000, 2500];
-        var d = delays[Math.min(startupRetries, delays.length - 1)]; startupRetries++;
-        logEv('WATCHDOG startup rebuild, backoff ' + d);
-        teardownRecog(); scheduleRestart(d);
-      } else if (lastInterimAt && now - lastInterimAt > 4000){
-        logEv('WATCHDOG stuck-interim rebuild');
-        teardownRecog(); scheduleRestart(300);
-      } else if (now - sessionStartAt > 50000 && now - lastEventAt > 800 && counter.progress === 0){
-        logEv('ROTATE 50s session at round boundary');
-        teardownRecog(); scheduleRestart(200);
-      }
-    }, 1000);
   }
   function stopListen(){
-    listening = false; teardownRecog(); keepAwake(false);
-    if (watchdog){ clearInterval(watchdog); watchdog = null; }
+    listening = false; stopRecog(); keepAwake(false);
     listenBtn.textContent = '🎙️ Start Listening'; listenBtn.classList.remove('on');
     render();
   }
   listenBtn.addEventListener('click', function(){ listening ? stopListen() : startListen(); });
   document.addEventListener('visibilitychange', function(){
-    if (document.visibilityState === 'visible' && listening){ keepAwake(true); if (!recog) startRecog(); }
+    if (document.visibilityState === 'visible' && listening) keepAwake(true);
   });
 
   render();
