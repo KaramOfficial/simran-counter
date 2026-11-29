@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simran Counter — ਸਿਮਰਨ ਕਾਊਂਟਰ</title>
+<meta name="description" content="Listens continuously and counts your Mool Mantar or Waheguru Mantar repetitions.">
+<style>
+  /* Reader family palette (Gurbani Reader / Cracker): paper, ink, gold */
+  :root{--paper:#faf5ea;--ink:#23201a;--gold:#b8862f;--goldsoft:#f0e2c4;--ok:#2e7d46;--bad:#b03a2e;--card:#fffdf7;--line:#e3d7bd}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif;-webkit-tap-highlight-color:transparent;min-height:100dvh;display:flex;flex-direction:column}
+  header{padding:18px 16px 6px;text-align:center}
+  h1{font-size:21px;margin:0;font-weight:600;letter-spacing:.01em}
+  .sub{font-size:13px;opacity:.7;margin:4px 0 0}
+  main{flex:1;width:100%;max-width:560px;margin:0 auto;padding:10px 16px 24px;display:flex;flex-direction:column;align-items:center}
+  /* mantar selector */
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;margin:10px 0 4px;width:100%;max-width:420px}
+  .seg button{flex:1;font-family:inherit;font-size:16px;padding:10px 6px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+  .seg button.on{background:var(--gold);color:#fff;font-weight:700}
+  /* the mantar itself — Mool Mantar stands on its own centred line, ੴ larger,
+     no frame, no background (Reader rule) */
+  #mantar{margin:20px 0 4px;text-align:center;font-size:27px;line-height:1.7;max-width:460px}
+  #mantar .w{padding:1px 2px;border-radius:6px;transition:color .25s,background .25s}
+  #mantar .w.done{color:#9a8a63}
+  #mantar .w.cur{background:var(--goldsoft);box-shadow:inset 0 -3px 0 var(--gold)}
+  #mantar .ik{font-size:1.45em;color:var(--gold);font-weight:700}
+  #mantar.single{font-size:40px}
+  /* count */
+  #count{font-size:92px;line-height:1;font-weight:700;margin:14px 0 0;font-variant-numeric:tabular-nums}
+  #countLabel{font-size:13px;letter-spacing:.14em;opacity:.65;margin-top:4px;text-transform:uppercase}
+  /* mala progress toward 108 */
+  #malaWrap{width:100%;max-width:420px;margin:18px 0 0}
+  #malaBar{height:8px;border-radius:99px;background:var(--goldsoft);overflow:hidden}
+  #malaFill{height:100%;width:0%;background:var(--gold);border-radius:99px;transition:width .35s}
+  #malaText{font-size:12.5px;opacity:.7;text-align:center;margin-top:6px}
+  /* status */
+  #status{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;flex-wrap:wrap}
+  .pill{font-size:12.5px;padding:4px 12px;border-radius:999px;border:1px solid #cbbd97;background:var(--card)}
+  .pill.live{background:#d9ecd9;border-color:var(--ok);color:var(--ok);font-weight:700}
+  .pill.off{opacity:.75}
+  #hearing{font-size:13.5px;opacity:.7;min-height:19px;margin-top:10px;font-style:italic;text-align:center;max-width:460px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+  #msg{font-size:13.5px;color:var(--bad);text-align:center;min-height:18px;margin-top:6px;max-width:460px}
+  /* controls */
+  footer{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
+  #listenBtn{font-family:inherit;font-size:19px;padding:15px 42px;border-radius:999px;border:1px solid var(--gold);background:var(--gold);color:#fff;font-weight:700;cursor:pointer;min-width:230px}
+  #listenBtn.on{background:var(--bad);border-color:var(--bad)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .row button{font-family:inherit;font-size:15px;padding:10px 16px;border-radius:999px;border:1px solid #cbbd97;background:var(--card);color:var(--ink);cursor:pointer}
+  .note{font-size:12.5px;opacity:.65;text-align:center;max-width:440px;margin:2px auto 0;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>ਸਿਮਰਨ ਕਾਊਂਟਰ</h1>
+  <p class="sub">Simran Counter · recite, I listen and count</p>
+</header>
+<main>
+  <div class="seg" role="tablist">
+    <button id="segMool" class="on">ਮੂਲ ਮੰਤਰ</button>
+    <button id="segWah">ਵਾਹਿਗੁਰੂ ਮੰਤਰ</button>
+  </div>
+
+  <div id="mantar"></div>
+
+  <div id="count">0</div>
+  <div id="countLabel">repetitions</div>
+
+  <div id="malaWrap">
+    <div id="malaBar"><div id="malaFill"></div></div>
+    <div id="malaText">0 of 108 · ਮਾਲਾ 0</div>
+  </div>
+
+  <div id="status">
+    <span class="pill off" id="statePill">Not listening</span>
+    <span class="pill" id="roundPill">This round: 0 / 9 words</span>
+  </div>
+  <div id="hearing"></div>
+  <div id="msg"></div>
+</main>
+<footer>
+  <button id="listenBtn">🎙️ Start Listening</button>
+  <div class="row">
+    <button id="plusBtn">+1 manual</button>
+    <button id="minusBtn">−1</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+  <p class="note">Chrome on Android or desktop works best (Punjabi speech recognition). It listens continuously and restarts itself if the recognizer pauses. Your count is saved on this device. If a repetition is ever missed, +1 fixes it.</p>
+</footer>
+
+<script>
+// === ENGINE START ===
+// Canonical word IDs, in recitation order.
+var MOOL = ['onkar','satnam','kartapurakh','nirbhau','nirvair','akaalmoorat','ajooni','saibhang','gurprasaad'];
+// Alias map: normalized heard token (or two tokens joined by a space) -> canonical ID.
+// Covers joined/split spellings, common ASR variants, and Latin transliteration.
+var ALIAS = {
+  'ੴ':'onkar','ਇਕਓਂਕਾਰ':'onkar','ਇਕਓਅੰਕਾਰ':'onkar','ਇੱਕਓਂਕਾਰ':'onkar','ਓਂਕਾਰ':'onkar','ਓਅੰਕਾਰ':'onkar',
+  'ik':'onkar','ek':'onkar','onkar':'onkar','onkaar':'onkar','ikoankar':'onkar','ikankar':'onkar','oankar':'onkar',
+  'ਸਤਿਨਾਮੁ':'satnam','ਸਤਿਨਾਮ':'satnam','ਸਤਨਾਮੁ':'satnam','ਸਤਨਾਮ':'satnam','ਸਤਿ ਨਾਮੁ':'satnam','ਸਤਿ ਨਾਮ':'satnam',
+  'satnam':'satnam','satnaam':'satnam','satinam':'satnam','satinaam':'satnam','sat naam':'satnam','sat nam':'satnam',
+  'ਕਰਤਾਪੁਰਖੁ':'kartapurakh','ਕਰਤਾਪੁਰਖ':'kartapurakh','ਕਰਤਾ ਪੁਰਖੁ':'kartapurakh','ਕਰਤਾ ਪੁਰਖ':'kartapurakh',
+  'kartapurakh':'kartapurakh','karta purakh':'kartapurakh','kartapurkhu':'kartapurakh',
+  'ਨਿਰਭਉ':'nirbhau','ਨਿਰਭਉੁ':'nirbhau','ਨਿਰਭੈ':'nirbhau','nirbhau':'nirbhau','nirbhao':'nirbhau','nirbhay':'nirbhau',
+  'ਨਿਰਵੈਰੁ':'nirvair','ਨਿਰਵੈਰ':'nirvair','nirvair':'nirvair','nirvairu':'nirvair',
+  'ਅਕਾਲਮੂਰਤਿ':'akaalmoorat','ਅਕਾਲਮੂਰਤ':'akaalmoorat','ਅਕਾਲ ਮੂਰਤਿ':'akaalmoorat','ਅਕਾਲ ਮੂਰਤ':'akaalmoorat',
+  'akaalmoorat':'akaalmoorat','akaal moorat':'akaalmoorat','akal murat':'akaalmoorat','akaalmurat':'akaalmoorat',
+  'ਅਜੂਨੀ':'ajooni','ਅਜੂਣੀ':'ajooni','ajooni':'ajooni','ajuni':'ajooni','ajooni':'ajooni',
+  'ਸੈਭੰ':'saibhang','ਸੈਭੰਗ':'saibhang','ਸੈਭਾਂ':'saibhang','ਸੈਭੰਗੁ':'saibhang',
+  'saibhang':'saibhang','saibhan':'saibhang','saibhangh':'saibhang','saibham':'saibhang',
+  'ਗੁਰਪ੍ਰਸਾਦਿ':'gurprasaad','ਗੁਰਪ੍ਰਸਾਦ':'gurprasaad','ਗੁਰ ਪ੍ਰਸਾਦਿ':'gurprasaad','ਗੁਰ ਪ੍ਰਸਾਦ':'gurprasaad',
+  'gurprasaad':'gurprasaad','gur prasaad':'gurprasaad','gurprasad':'gurprasaad','gur prasad':'gurprasaad',
+  'ਵਾਹਿਗੁਰੂ':'waheguru','ਵਾਹਗੁਰੂ':'waheguru','ਵਾਹਿਗੁਰੂੁ':'waheguru','ਵਾਹਿ ਗੁਰੂ':'waheguru','ਵਾਹ ਗੁਰੂ':'waheguru',
+  'waheguru':'waheguru','wahguru':'waheguru','vaheguru':'waheguru','wahe guru':'waheguru','vahiguru':'waheguru'
+};
+function normalizeText(s){
+  return (s || '').toLowerCase()
+    .replace(/[॥।॥॥.,;:!?'"“”‘’()\[\]{}·•\-–—]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+// Turn a heard transcript into canonical IDs (greedy two-token phrases first).
+function transcriptToIds(text){
+  var toks = normalizeText(text).split(' ').filter(Boolean);
+  var ids = [];
+  for (var i = 0; i < toks.length; i++){
+    if (i + 1 < toks.length && ALIAS[toks[i] + ' ' + toks[i+1]]) { ids.push(ALIAS[toks[i] + ' ' + toks[i+1]]); i++; }
+    else if (ALIAS[toks[i]]) ids.push(ALIAS[toks[i]]);
+    // unknown tokens are noise — ignored on purpose (resilience)
+  }
+  return ids;
+}
+// Streaming counter. mode: 'mool' | 'waheguru'
+function Counter(mode){
+  this.mode = mode; this.count = 0; this.progress = 0; // progress = next expected index in MOOL
+}
+Counter.prototype.feedId = function(id){
+  if (this.mode === 'waheguru'){
+    if (id === 'waheguru'){ this.count++; return true; }
+    return false;
+  }
+  // Mool Mantar: ordered walk with tolerance.
+  if (id === MOOL[this.progress]){
+    this.progress++;
+    if (this.progress >= MOOL.length){ this.count++; this.progress = 0; return true; }
+    return false;
+  }
+  // one word missed by the recognizer — allow skipping a single word
+  if (this.progress + 1 < MOOL.length && id === MOOL[this.progress + 1]){
+    this.progress += 2;
+    if (this.progress >= MOOL.length){ this.count++; this.progress = 0; return true; }
+    return false;
+  }
+  // final word heard with a couple missed before it — complete the round
+  if (id === MOOL[MOOL.length - 1] && this.progress >= MOOL.length - 3){
+    this.count++; this.progress = 0; return true;
+  }
+  // a fresh repetition started before the last one finished — restart the round, don't count the partial
+  if (id === MOOL[0] && this.progress > 0){ this.progress = 1; return false; }
+  return false; // anything else (incl. ਵਾਹਿਗੁਰੂ said inside the Mool Mantar) is ignored
+};
+Counter.prototype.feedTranscript = function(text){
+  var ids = transcriptToIds(text), completed = 0;
+  for (var i = 0; i < ids.length; i++) if (this.feedId(ids[i])) completed++;
+  return completed;
+};
+// === ENGINE END ===
+
+(function(){
+  var MOOL_DISPLAY = ['ੴ','ਸਤਿਨਾਮੁ','ਕਰਤਾਪੁਰਖੁ','ਨਿਰਭਉ','ਨਿਰਵੈਰੁ','ਅਕਾਲਮੂਰਤਿ','ਅਜੂਨੀ','ਸੈਭੰ','ਗੁਰਪ੍ਰਸਾਦਿ'];
+  var store = {
+    get mode(){ try { return localStorage.getItem('simran:mode') || 'mool'; } catch(e){ return 'mool'; } },
+    set mode(v){ try { localStorage.setItem('simran:mode', v); } catch(e){} },
+    loadCount: function(m){ try { return parseInt(localStorage.getItem('simran:count:' + m) || '0', 10) || 0; } catch(e){ return 0; } },
+    saveCount: function(m, c){ try { localStorage.setItem('simran:count:' + m, String(c)); } catch(e){} }
+  };
+  var counter = new Counter(store.mode);
+  counter.count = store.loadCount(counter.mode);
+  var listening = false, recog = null, wakeLock = null;
+
+  var mantarEl = document.getElementById('mantar'), countEl = document.getElementById('count');
+  var malaFill = document.getElementById('malaFill'), malaText = document.getElementById('malaText');
+  var statePill = document.getElementById('statePill'), roundPill = document.getElementById('roundPill');
+  var hearing = document.getElementById('hearing'), msg = document.getElementById('msg');
+  var listenBtn = document.getElementById('listenBtn');
+  var segMool = document.getElementById('segMool'), segWah = document.getElementById('segWah');
+
+  function render(){
+    segMool.classList.toggle('on', counter.mode === 'mool');
+    segWah.classList.toggle('on', counter.mode === 'waheguru');
+    if (counter.mode === 'mool'){
+      mantarEl.className = '';
+      mantarEl.innerHTML = MOOL_DISPLAY.map(function(w, i){
+        var cls = 'w' + (i === 0 ? ' ik' : '') + (i < counter.progress ? ' done' : '') + (i === counter.progress && listening ? ' cur' : '');
+        return '<span class="' + cls + '">' + w + '</span>';
+      }).join(' ') + ' ॥';
+      roundPill.textContent = 'This round: ' + counter.progress + ' / 9 words';
+      roundPill.style.display = '';
+    } else {
+      mantarEl.className = 'single';
+      mantarEl.innerHTML = '<span class="w">ਵਾਹਿਗੁਰੂ</span>';
+      roundPill.style.display = 'none';
+    }
+    countEl.textContent = counter.count;
+    var inMala = counter.count % 108;
+    malaFill.style.width = (inMala / 108 * 100) + '%';
+    malaText.textContent = inMala + ' of 108 · ਮਾਲਾ ' + Math.floor(counter.count / 108);
+    statePill.className = 'pill ' + (listening ? 'live' : 'off');
+    statePill.textContent = listening ? '● Listening' : 'Not listening';
+  }
+  function persist(){ store.saveCount(counter.mode, counter.count); }
+  function setMode(m){
+    if (counter.mode === m) return;
+    persist();
+    counter = new Counter(m);
+    counter.count = store.loadCount(m);
+    store.mode = m;
+    hearing.textContent = ''; msg.textContent = '';
+    render();
+  }
+  segMool.addEventListener('click', function(){ setMode('mool'); });
+  segWah.addEventListener('click', function(){ setMode('waheguru'); });
+
+  document.getElementById('plusBtn').addEventListener('click', function(){ counter.count++; persist(); render(); });
+  document.getElementById('minusBtn').addEventListener('click', function(){ if (counter.count > 0) counter.count--; persist(); render(); });
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    if (confirm('Reset the count for this mantar to 0?')) { counter.count = 0; counter.progress = 0; persist(); render(); }
+  });
+
+  // ---------- continuous speech recognition (Cracker pattern) ----------
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function startRecog(){
+    if (!SR){
+      msg.textContent = 'This browser cannot listen — speech recognition is not offered here (Safari/Firefox). Open this page in Chrome. Manual +1 still works.';
+      return;
+    }
+    recog = new SR();
+    recog.lang = 'pa-IN';
+    recog.continuous = true;
+    recog.interimResults = true;
+    recog.onresult = function(ev){
+      for (var i = ev.resultIndex; i < ev.results.length; i++){
+        var tr = ev.results[i][0].transcript.trim();
+        if (!tr) continue;
+        if (ev.results[i].isFinal){
+          // count only from finals — interim guesses get revised and would double-count
+          var done = counter.feedTranscript(tr);
+          hearing.textContent = 'Heard: ' + tr;
+          if (done > 0) { persist(); if (navigator.vibrate) navigator.vibrate(30); }
+          render();
+        } else {
+          hearing.textContent = 'Listening… ' + tr;
+        }
+      }
+    };
+    recog.onend = function(){ if (listening){ try { recog.start(); } catch(e){ setTimeout(function(){ if (listening) startRecog(); }, 400); } } };
+    recog.onerror = function(e){
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+        msg.textContent = '🎙️ Mic is blocked for this site. Allow microphone access in the browser site settings, then tap Start Listening again.';
+        stopListen();
+      } else if (e.error === 'audio-capture'){
+        msg.textContent = '🎙️ No microphone found — check the mic, then tap Start Listening again.';
+        stopListen();
+      } else if (e.error === 'network'){
+        msg.textContent = '🎙️ Speech service unreachable — check the internet connection. I will keep retrying while listening is on.';
+        // do not stop: onend auto-restarts and it recovers when the network returns
+      }
+    };
+    try { recog.start(); } catch(e){}
+  }
+  function stopRecog(){ if (recog){ recog.onend = null; try { recog.stop(); } catch(e){} recog = null; } }
+  function keepAwake(on){
+    try {
+      if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ wakeLock = w; }).catch(function(){});
+      else if (wakeLock){ wakeLock.release(); wakeLock = null; }
+    } catch(e){}
+  }
+  function startListen(){
+    listening = true;
+    listenBtn.textContent = '⏹ Stop Listening'; listenBtn.classList.add('on');
+    msg.textContent = '';
+    keepAwake(true);
+    startRecog(); render();
+  }
+  function stopListen(){
+    listening = false; stopRecog(); keepAwake(false);
+    listenBtn.textContent = '🎙️ Start Listening'; listenBtn.classList.remove('on');
+    render();
+  }
+  listenBtn.addEventListener('click', function(){ listening ? stopListen() : startListen(); });
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible' && listening){ keepAwake(true); if (!recog) startRecog(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
