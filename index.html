@@ -146,19 +146,20 @@ function altText(a){ return typeof a === 'string' ? a : (a && a.t) || ''; }
 // tokens, ignoring confidence===0 alternatives (an Android Chrome signature
 // of a duplicated final slot). Interim results never use this — they are
 // locked to alternative 0 so a flickering alternative can't over-credit.
-function bestIdsFinal(alternatives){
+function bestTextFinal(alternatives){
   // Some engines report confidence 0 when they don't score at all — only treat
   // conf-0 as a duplicate signature when a scored alternative exists alongside.
   var anyScored = alternatives.some(function(alt){ return alt && typeof alt === 'object' && alt.c > 0; });
-  var best = [];
+  var bestText = '', bestLen = -1;
   for (var a = 0; a < alternatives.length; a++){
     var alt = alternatives[a];
     if (anyScored && alt && typeof alt === 'object' && alt.c === 0) continue;
     var ids = transcriptToIds(altText(alt));
-    if (ids.length > best.length) best = ids;
+    if (ids.length > bestLen){ bestLen = ids.length; bestText = altText(alt); }
   }
-  return best;
+  return bestText;
 }
+function bestIdsFinal(alternatives){ return transcriptToIds(bestTextFinal(alternatives)); }
 
 /* Forward-only sequence state machine over the known text. */
 function MantraCounter(mode, nowFn){
@@ -167,11 +168,14 @@ function MantraCounter(mode, nowFn){
   this.lastAdvanceAt = 0; this.lastCompleteAt = 0; this.lastWaheguruAt = 0;
   this.skipsThisRound = 0; this.lastWasSkip = false;
 }
-MantraCounter.prototype.feedId = function(id){
+MantraCounter.prototype.feedId = function(id, firstOfDelivery){
   var now = this.now();
   if (this.mode === 'waheguru'){
     if (id !== 'waheguru') return 0;
-    if (now - this.lastWaheguruAt < 180) return 0; // refractory floor: same breath can't be two chants
+    // Refractory gate applies BETWEEN deliveries (a duplicate final of the same
+    // utterance), never inside one delivery — a single transcript can legitimately
+    // carry several chants at the same millisecond (field log, 2026-11-29).
+    if (firstOfDelivery !== false && now - this.lastWaheguruAt < 180) return 0;
     this.lastWaheguruAt = now; this.count++; return 1;
   }
   // Mool Mantar — 1-token deletion (skip) is standard DTW-style alignment for
@@ -202,10 +206,11 @@ function StreamCursor(counter, nowFn){
   this.ring = [];        // last credited {id, t} across sessions
   this.absorb = [];      // ids a fresh session may re-decode from the tail — absorb, don't credit
   this.lastFinalIds = null; // token array of the previous final slot (cumulative-slot guard)
+  this.lastFinalAt = 0;
 }
 StreamCursor.prototype.beginSession = function(){
   this.sessionId++;
-  this.committedSlotIndex = 0; this.slotCredited = {}; this.lastFinalIds = null;
+  this.committedSlotIndex = 0; this.slotCredited = {}; this.lastFinalIds = null; this.lastFinalAt = 0;
   var now = this.now(), tail = [];
   for (var i = this.ring.length - 1; i >= 0; i--){
     if (now - this.ring[i].t <= 4000) tail.unshift(this.ring[i].id); else break;
@@ -219,11 +224,21 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
   if (sessionId !== this.sessionId) return 0; // stale session event — ignore
   var credited = 0;
   var start = Math.max(resultIndex, this.committedSlotIndex);
+  var firstOfDelivery = true;
   for (var i = start; i < results.length; i++){
     var r = results[i]; if (!r) continue;
     // Interim: locked to alternative 0. Final: best alternative (conf-0 ignored).
-    var ids = r.isFinal ? bestIdsFinal(r.alternatives || []) : transcriptToIds(altText((r.alternatives || [])[0]));
+    var slotText = r.isFinal ? bestTextFinal(r.alternatives || []) : altText((r.alternatives || [])[0]);
+    var ids = transcriptToIds(slotText);
     var prev = this.slotCredited[i] || 0;
+    // Instant re-emission burst: a final slot identical to the previous final
+    // within 300ms is the recognizer re-emitting, not a new chant.
+    if (r.isFinal && ids.length && this.lastFinalIds && ids.length === this.lastFinalIds.length &&
+        ids.join(',') === this.lastFinalIds.join(',') && this.now() - this.lastFinalAt < 300){
+      this.slotCredited[i] = ids.length;
+      if (i + 1 > this.committedSlotIndex) this.committedSlotIndex = i + 1;
+      continue;
+    }
     // Android Chrome cumulative-slot bug: a new final slot may re-emit every
     // earlier token plus the new ones. If this final's tokens start with the
     // previous final's exact token sequence, those positions are already
@@ -240,7 +255,8 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
           if (id === this.absorb[0]){ this.absorb.shift(); continue; }
           this.absorb = []; // diverged — genuine new speech
         }
-        credited += this.counter.feedId(id);
+        credited += this.counter.feedId(id, firstOfDelivery);
+        firstOfDelivery = false;
         this.ring.push({ id: id, t: this.now() });
         if (this.ring.length > 40) this.ring.shift();
       }
@@ -248,7 +264,7 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
     }
     if (r.isFinal){
       if (i + 1 > this.committedSlotIndex) this.committedSlotIndex = i + 1;
-      this.lastFinalIds = ids;
+      this.lastFinalIds = ids; this.lastFinalAt = this.now();
     }
   }
   return credited;
