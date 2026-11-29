@@ -196,18 +196,34 @@ MantraCounter.prototype.feedId = function(id){
  * principle: per result slot, only token positions not yet credited are fed,
  * so interim growth and final revisions of a slot never double-feed, and a
  * recognizer restart (which resets the result list) just resets this map.
- * There is deliberately NO cross-restart absorb and NO timing gate: both ate
+ * There is deliberately NO cross-restart absorb: it ate
  * genuine chants in the field (2026-11-29 logs) — with a repeating mantra, a
  * "re-decoded tail" and the next genuine repetition are indistinguishable. */
 function StreamCursor(counter, nowFn){
   this.counter = counter; this.now = nowFn || function(){ return Date.now(); };
   this.committedSlotIndex = 0; this.slotCredited = {};
-  this.lastFinalIds = null; // token array of the previous final slot (cumulative-slot guard)
-  this.lastFinalAt = 0;
+  // Cumulative-chain state (field logs 2026-11-29): during continuous
+  // chanting this phone's recognizer re-finalizes ONE growing transcript as a
+  // series of final slots, each extending the last. Suppression of re-counts
+  // must be EVIDENCED, so a chain LATCHES only when a final actually extends
+  // its predecessor (token growth with a token prefix, or transcript growth
+  // with a text prefix). While latched, related finals credit only growth
+  // beyond the chain's best token sequence. Independent finals (slow-paced
+  // chanting, no extension) always credit in full; an empty final, a restart,
+  // or an unrelated final unlatches.
+  this.chainOn = false; this.chainIds = null;
+  this.lastFinalIds = null; this.lastFinalText = ''; this.lastFinalAt = 0;
 }
 StreamCursor.prototype.resetStream = function(){
-  this.committedSlotIndex = 0; this.slotCredited = {}; this.lastFinalIds = null; this.lastFinalAt = 0;
+  this.committedSlotIndex = 0; this.slotCredited = {};
+  this.chainOn = false; this.chainIds = null;
+  this.lastFinalIds = null; this.lastFinalText = ''; this.lastFinalAt = 0;
 };
+function isPrefixIds(prefix, full){
+  if (prefix.length > full.length) return false;
+  for (var p = 0; p < prefix.length; p++) if (prefix[p] !== full[p]) return false;
+  return true;
+}
 // results: [{alternatives:[str,...], isFinal}] — the recognizer's result list slice semantics
 // follow the Web Speech API: resultIndex is the first changed slot.
 StreamCursor.prototype.feedResult = function(resultIndex, results){
@@ -219,22 +235,37 @@ StreamCursor.prototype.feedResult = function(resultIndex, results){
     var slotText = r.isFinal ? bestTextFinal(r.alternatives || []) : altText((r.alternatives || [])[0]);
     var ids = transcriptToIds(slotText);
     var prev = this.slotCredited[i] || 0;
-    // Instant re-emission burst: a final slot identical to the previous final
-    // within 300ms is the recognizer re-emitting, not a new chant.
-    if (r.isFinal && ids.length && this.lastFinalIds && ids.length === this.lastFinalIds.length &&
-        ids.join(',') === this.lastFinalIds.join(',') && this.now() - this.lastFinalAt < 300){
-      this.slotCredited[i] = ids.length;
-      if (i + 1 > this.committedSlotIndex) this.committedSlotIndex = i + 1;
-      continue;
-    }
-    // Android Chrome cumulative-slot bug: a new final slot may re-emit every
-    // earlier token plus the new ones. If this final's tokens start with the
-    // previous final's exact token sequence, those positions are already
-    // credited — start beyond them.
-    if (r.isFinal && this.lastFinalIds && ids.length > this.lastFinalIds.length){
-      var isPrefix = true;
-      for (var p = 0; p < this.lastFinalIds.length; p++) if (ids[p] !== this.lastFinalIds[p]){ isPrefix = false; break; }
-      if (isPrefix) prev = Math.max(prev, this.lastFinalIds.length);
+    if (r.isFinal){
+      var nowF = this.now();
+      if (!ids.length){
+        this.chainOn = false; this.chainIds = null; this.lastFinalIds = null; this.lastFinalText = '';
+      } else if (this.chainOn){
+        if (isPrefixIds(this.chainIds, ids)){
+          prev = Math.max(prev, this.chainIds.length); // credit only the growth
+          if (ids.length > this.chainIds.length) this.chainIds = ids;
+        } else if (isPrefixIds(ids, this.chainIds)){
+          prev = Math.max(prev, ids.length); // shorter re-decode of the chain — nothing new
+        } else {
+          this.chainOn = false; this.chainIds = ids; // unrelated — independent, credit in full
+        }
+        this.lastFinalIds = ids; this.lastFinalText = slotText; this.lastFinalAt = nowF;
+      } else if (this.lastFinalIds && this.lastFinalIds.length &&
+                 ((ids.length > this.lastFinalIds.length && isPrefixIds(this.lastFinalIds, ids)) ||
+                  (slotText.length > this.lastFinalText.length && slotText.indexOf(this.lastFinalText) === 0))){
+        // First evidenced extension of the previous final — the recognizer is
+        // re-finalizing one growing transcript. Latch the chain; the previous
+        // final's tokens were already credited when it arrived.
+        this.chainOn = true;
+        prev = Math.max(prev, this.lastFinalIds.length);
+        this.chainIds = ids.length > this.lastFinalIds.length ? ids : this.lastFinalIds;
+        this.lastFinalIds = ids; this.lastFinalText = slotText; this.lastFinalAt = nowF;
+      } else if (ids.length && this.lastFinalIds && slotText === this.lastFinalText &&
+                 ids.join(',') === this.lastFinalIds.join(',') && nowF - this.lastFinalAt < 500){
+        prev = ids.length; // identical re-emission burst (<500ms — no human chants twice that fast)
+        this.lastFinalAt = nowF;
+      } else {
+        this.lastFinalIds = ids; this.lastFinalText = slotText; this.lastFinalAt = nowF;
+      }
     }
     if (ids.length > prev){
       for (var j = prev; j < ids.length; j++){
@@ -244,7 +275,6 @@ StreamCursor.prototype.feedResult = function(resultIndex, results){
     }
     if (r.isFinal){
       if (i + 1 > this.committedSlotIndex) this.committedSlotIndex = i + 1;
-      this.lastFinalIds = ids; this.lastFinalAt = this.now();
     }
   }
   return credited;
