@@ -78,7 +78,10 @@
     <button id="plusBtn">+1 manual</button>
     <button id="minusBtn">−1</button>
     <button id="resetBtn">Reset</button>
+    <button id="logBtn">Log</button>
+    <button id="copyLogBtn" style="display:none">Copy log</button>
   </div>
+  <pre id="logPre" style="display:none;width:100%;max-width:520px;max-height:220px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:10.5px;line-height:1.45;white-space:pre-wrap;word-break:break-all;text-align:left"></pre>
   <p class="note">Chrome or Edge (phone or desktop) works best. The count updates live as you chant, and a stream-cursor + sequence tracker makes sure each repetition is counted exactly once, even when the recognizer restarts. Your count is saved on this device. If a repetition is ever missed, +1 fixes it.</p>
 </footer>
 
@@ -205,7 +208,7 @@ StreamCursor.prototype.beginSession = function(){
   this.committedSlotIndex = 0; this.slotCredited = {}; this.lastFinalIds = null;
   var now = this.now(), tail = [];
   for (var i = this.ring.length - 1; i >= 0; i--){
-    if (now - this.ring[i].t <= 1200) tail.unshift(this.ring[i].id); else break;
+    if (now - this.ring[i].t <= 4000) tail.unshift(this.ring[i].id); else break;
   }
   this.absorb = tail.slice(-9);
   return this.sessionId;
@@ -264,7 +267,17 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
   counter.count = store.loadCount(counter.mode);
   var cursor = new StreamCursor(counter);
   var listening = false, recog = null, wakeLock = null, watchdog = null, lastEventAt = 0, restartTimer = null;
-  var sessionStartAt = 0, audioStarted = false, lastInterimAt = 0, startupRetries = 0;
+  var sessionStartAt = 0, audioStarted = false, lastInterimAt = 0, startupRetries = 0, lastLifecycleAt = 0;
+  // ---- diagnostic event log (field debugging: what does THIS phone's recognizer actually deliver?) ----
+  var LOG = [];
+  function logEv(s){
+    var line = new Date().toISOString().substr(11, 12) + ' ' + s;
+    LOG.push(line); if (LOG.length > 300) LOG.shift();
+    try { console.log('[simran]', line); } catch(e){}
+    var el = document.getElementById('logPre');
+    if (el && logOpen) el.textContent = LOG.join('\n');
+  }
+  var logOpen = false;
 
   var mantarEl = document.getElementById('mantar'), countEl = document.getElementById('count');
   var malaFill = document.getElementById('malaFill'), malaText = document.getElementById('malaText');
@@ -315,6 +328,17 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
   document.getElementById('resetBtn').addEventListener('click', function(){
     if (confirm('Reset the count for this mantar to 0?')) { counter.count = 0; counter.progress = 0; persist(); render(); }
   });
+  document.getElementById('logBtn').addEventListener('click', function(){
+    logOpen = !logOpen;
+    var pre = document.getElementById('logPre');
+    pre.style.display = logOpen ? 'block' : 'none';
+    document.getElementById('copyLogBtn').style.display = logOpen ? '' : 'none';
+    if (logOpen) pre.textContent = LOG.join('\n');
+  });
+  document.getElementById('copyLogBtn').addEventListener('click', function(){
+    var text = LOG.join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ msg.textContent = 'Log copied — paste it to me in chat.'; });
+  });
 
   // ---------- recognizer lifecycle: a NEW object per session, never reused ----------
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -331,12 +355,14 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
     r.continuous = true;
     r.interimResults = true;
     r.maxAlternatives = 3;
-    lastEventAt = Date.now(); sessionStartAt = Date.now(); audioStarted = false; lastInterimAt = 0;
-    r.onstart = function(){ audioStarted = true; };
-    r.onaudiostart = function(){ audioStarted = true; };
+    lastEventAt = Date.now(); sessionStartAt = Date.now(); audioStarted = false; lastInterimAt = 0; lastLifecycleAt = Date.now();
+    logEv('START session ' + sid);
+    r.onstart = function(){ audioStarted = true; lastLifecycleAt = Date.now(); };
+    r.onaudiostart = function(){ audioStarted = true; lastLifecycleAt = Date.now(); };
+    r.onspeechstart = function(){ lastLifecycleAt = Date.now(); };
     r.onresult = function(ev){
       if (recog !== r) return; // event from a torn-down recognizer
-      lastEventAt = Date.now(); startupRetries = 0;
+      lastEventAt = Date.now(); lastLifecycleAt = Date.now(); startupRetries = 0;
       var results = [], sawInterim = false, sawFinal = false;
       for (var i = 0; i < ev.results.length; i++){
         var alts = [];
@@ -347,18 +373,26 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
       if (sawFinal) lastInterimAt = 0; else if (sawInterim) lastInterimAt = Date.now();
       var last = results[results.length - 1];
       if (last && last.alternatives[0]) hearing.textContent = (last.isFinal ? 'Heard: ' : 'Listening… ') + altText(last.alternatives[0]).trim();
-      var before = counter.count;
-      cursor.feedResult(sid, ev.resultIndex, results);
+      var before = counter.count, beforeProg = counter.progress;
+      var creditedNow = cursor.feedResult(sid, ev.resultIndex, results);
+      logEv('RESULT s' + sid + ' idx' + ev.resultIndex + ' slots' + results.length +
+        ' last=' + (last ? (last.isFinal ? 'FIN' : 'int') + ' "' + altText(last.alternatives[0]).trim().slice(0, 60) + '"' : '-') +
+        ' credited=' + creditedNow + ' count ' + before + '->' + counter.count + ' prog ' + beforeProg + '->' + counter.progress);
       if (counter.count !== before){ persist(); if (navigator.vibrate) navigator.vibrate(30); }
       render();
     };
     r.onend = function(){
+      logEv('END session ' + sid);
       if (recog === r) recog = null;
       if (listening) scheduleRestart(300);
     };
     r.onerror = function(e){
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
-        msg.textContent = '🎙️ Mic is blocked for this site. Allow microphone access in the browser site settings, then tap Start Listening again.';
+        logEv('ERROR ' + e.error);
+        var isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        msg.textContent = isiOS
+          ? '🎙️ iPhone blocked the mic/listening. Check: 1) You are in Safari (listening does not work in Chrome or in-app browsers on iPhone). 2) Settings → General → Keyboard → Dictation is ON. 3) When Safari asks, tap Allow. Then tap Start Listening again.'
+          : '🎙️ Mic is blocked for this site. Allow microphone access in the browser site settings, then tap Start Listening again.';
         stopListen();
       } else if (e.error === 'audio-capture'){
         msg.textContent = '🎙️ No microphone found — check the mic, then tap Start Listening again.';
@@ -389,7 +423,28 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
     listenBtn.textContent = '⏹ Stop Listening'; listenBtn.classList.add('on');
     msg.textContent = '';
     keepAwake(true);
-    startRecog(); render();
+    // Ask for the microphone FIRST through getUserMedia — this is what makes
+    // the permission prompt appear reliably on iPhone/Safari (and primes it
+    // everywhere else). The stream is released immediately; the recognizer
+    // opens its own.
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        logEv('MIC permission granted');
+        if (listening) startRecog();
+        render();
+      }).catch(function(err){
+        logEv('MIC permission failed: ' + (err && err.name));
+        var isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        msg.textContent = isiOS
+          ? '🎙️ iPhone did not give mic permission. In Safari: tap the AA button in the address bar → Website Settings → Microphone → Allow, and check Settings → General → Keyboard → Dictation is ON. Then tap Start Listening again.'
+          : '🎙️ Mic permission was not given. Allow the microphone for this site, then tap Start Listening again.';
+        stopListen();
+      });
+    } else {
+      startRecog();
+    }
+    render();
     // Watchdogs (split, so clean silence is never mistaken for a stall):
     // 1) startup: audio never started within 2.5s -> rebuild, escalating backoff.
     // 2) stuck interim: an interim result that never finalizes/ends for 4s -> rebuild.
@@ -398,13 +453,16 @@ StreamCursor.prototype.feedResult = function(sessionId, resultIndex, results){
     watchdog = setInterval(function(){
       if (!listening || !recog) return;
       var now = Date.now();
-      if (!audioStarted && now - sessionStartAt > 2500){
+      if (!audioStarted && now - lastLifecycleAt > 2500 && now - sessionStartAt > 2500){
         var delays = [300, 1000, 2500];
         var d = delays[Math.min(startupRetries, delays.length - 1)]; startupRetries++;
+        logEv('WATCHDOG startup rebuild, backoff ' + d);
         teardownRecog(); scheduleRestart(d);
       } else if (lastInterimAt && now - lastInterimAt > 4000){
+        logEv('WATCHDOG stuck-interim rebuild');
         teardownRecog(); scheduleRestart(300);
       } else if (now - sessionStartAt > 50000 && now - lastEventAt > 800 && counter.progress === 0){
+        logEv('ROTATE 50s session at round boundary');
         teardownRecog(); scheduleRestart(200);
       }
     }, 1000);
