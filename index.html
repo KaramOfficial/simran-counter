@@ -3,46 +3,60 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#faf5ea">
+<meta name="theme-color" content="#f7f2e9">
 <link rel="manifest" href="manifest.json">
 <title>Simran Counter</title>
 <style>
-  :root{--paper:#faf5ea;--ink:#23201a;--gold:#b8862f;--goldsoft:#f0e2c4;--ok:#2e7d46;--bad:#b03a2e;--card:#fffdf7;--line:#e3d7bd}
+  :root{
+    --bg:#f7f2e9; --paper:#fffdf7; --ink:#241a0e; --ink-soft:#4d3f2d; --muted:#8a7860;
+    --accent:#9c6200; --accent-strong:#7e4e00; --accent-soft:rgba(156,98,0,.15);
+    --hairline:rgba(74,56,28,.13); --bar-bg:rgba(255,253,247,.92); --sheet-bg:#fdf9f1;
+    --shadow:0 12px 32px rgba(64,42,4,.16), 0 2px 8px rgba(64,42,4,.10);
+    --ok:#2e7d46; --bad:#b03a2e;
+    --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-display:"Noto Serif Gurmukhi",Georgia,'Times New Roman',serif;
+  }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif;-webkit-tap-highlight-color:transparent;min-height:100dvh;display:flex;flex-direction:column}
-  header{padding:18px 16px 4px;text-align:center}
-  h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.02em}
-  main{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 16px 28px;max-width:560px;width:100%;margin:0 auto}
-  #chips{display:flex;gap:8px;width:100%;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:none}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;min-height:100dvh;display:flex;flex-direction:column}
+  header{position:sticky;top:0;z-index:10;background:var(--bar-bg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--hairline);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;text-align:center}
+  h1{font-family:var(--font-display);font-size:17px;margin:0;font-weight:700;letter-spacing:.01em;color:var(--ink)}
+  main{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px 18px 40px;max-width:560px;width:100%;margin:0 auto}
+  #chips{display:flex;gap:8px;width:100%;overflow-x:auto;padding:10px 2px 6px;scrollbar-width:none}
   #chips::-webkit-scrollbar{display:none}
-  .chip{flex:0 0 auto;font-family:inherit;font-size:15px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
-  .chip.on{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
-  .chip.add{border-style:dashed;color:var(--gold);font-weight:700}
-  #mantar{text-align:center;font-size:21px;line-height:1.9;margin:12px 0 2px;padding:0 4px}
-  #mantar .ik{font-size:1.45em;color:var(--gold);font-weight:700}
-  #count{font-size:96px;line-height:1;font-weight:700;margin:10px 0 2px;font-variant-numeric:tabular-nums}
-  #malaWrap{width:100%;margin:8px 0 2px}
-  #malaBar{height:8px;border-radius:99px;background:var(--goldsoft);overflow:hidden}
-  #malaFill{height:100%;width:0%;background:var(--gold);border-radius:99px;transition:width .35s}
-  #malaTxt{text-align:center;font-size:13px;opacity:.75;margin-top:5px}
-  #status{text-align:center;font-size:16px;min-height:24px;margin:10px 0 2px}
-  #status .good{color:var(--ok)} #status .warn{color:var(--bad)}
-  #meterWrap{width:100%;height:6px;background:var(--goldsoft);border-radius:99px;overflow:hidden;margin:8px 0 2px}
-  #meter{height:100%;width:0%;background:var(--ok);transition:width .06s linear}
-  .row{display:flex;gap:10px;width:100%;margin-top:12px}
-  .row button{flex:1;font-family:inherit;font-size:16px;padding:13px 8px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-  .row button.primary{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+  .chip{flex:0 0 auto;font-family:var(--font-ui);font-size:14.5px;font-weight:600;min-height:38px;padding:8px 14px;border-radius:999px;border:1px solid var(--hairline);background:var(--paper);color:var(--ink-soft);cursor:pointer;white-space:nowrap}
+  .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+  .chip.add{border:1px dashed rgba(156,98,0,.5);background:transparent;color:var(--accent-strong)}
+  .chip:active{transform:scale(.97)}
+  #mantar{text-align:center;font-family:var(--font-display);font-size:22px;line-height:1.9;color:var(--ink);margin:16px 0 2px;padding:0 4px}
+  #mantar .ik{font-size:1.45em;color:var(--accent);font-weight:700}
+  #count{font-family:var(--font-display);font-size:clamp(104px,34vw,140px);line-height:1.02;font-weight:600;margin:8px 0 2px;color:var(--ink);font-variant-numeric:tabular-nums}
+  #malaWrap{width:min(320px,82%);margin:14px auto 2px}
+  #malaBar{height:6px;border-radius:99px;background:var(--accent-soft);overflow:hidden}
+  #malaFill{height:100%;width:0%;background:var(--accent);border-radius:99px;transition:width .35s}
+  #malaTxt{text-align:center;font-size:12.5px;color:var(--muted);margin-top:7px}
+  #status{text-align:center;font-size:15px;color:var(--ink-soft);min-height:24px;line-height:1.45;margin:14px 0 2px}
+  #status .good{color:var(--ok);font-weight:600} #status .warn{color:var(--bad);font-weight:600}
+  #meterWrap{width:min(320px,82%);height:5px;background:var(--accent-soft);border-radius:99px;overflow:hidden;margin:10px auto 2px}
+  #meter{height:100%;width:0%;background:var(--accent);transition:width .06s linear}
+  .row{display:flex;gap:9px;width:100%;margin-top:10px}
+  .row button{flex:1;font-family:var(--font-ui);font-size:15px;font-weight:600;min-height:48px;padding:12px 8px;border-radius:14px;border:1px solid var(--hairline);background:var(--paper);color:var(--ink-soft);cursor:pointer}
+  .row button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
   .row button:disabled{opacity:.45;cursor:default}
-  .row button:active{transform:scale(.98)}
-  .small{font-size:13px;opacity:.75;text-align:center;margin-top:10px;line-height:1.5}
-  #logWrap{width:100%;margin-top:14px;display:none}
+  .row button:active{transform:scale(.98);background:var(--accent-soft)}
+  .row button.primary:active{background:var(--accent-strong);border-color:var(--accent-strong)}
+  .small{font-size:12.5px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.6}
+  main>p.small{margin-top:26px;border-top:1px solid var(--hairline);padding-top:18px}
+  #teachHint{color:var(--ink-soft);font-size:13.5px;line-height:1.55}
+  #logWrap{width:100%;margin-top:16px;display:none}
   #logWrap.open{display:block}
-  #log{width:100%;height:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
-  .box{width:100%;background:var(--card);border:1px solid var(--gold);border-radius:14px;padding:14px;margin-top:12px;display:none;text-align:center}
+  #log{width:100%;height:160px;background:var(--paper);border:1px solid var(--hairline);border-radius:14px;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--ink-soft);overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+  .box{width:100%;background:var(--sheet-bg);border:1px solid var(--hairline);border-radius:20px;box-shadow:var(--shadow);padding:20px 18px 16px;margin-top:16px;display:none;text-align:center}
   .box.open{display:block}
-  .box .big{font-size:19px;margin:4px 0}
-  #teachDots{font-size:22px;letter-spacing:8px;color:var(--gold);min-height:30px}
-  .box input{width:100%;font-family:inherit;font-size:16px;padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);margin-top:8px}
+  .box .big{font-size:17px;font-weight:700;margin:2px 0 4px}
+  .box .row{margin-top:14px}
+  #teachDots{font-size:22px;letter-spacing:8px;color:var(--accent-strong);min-height:30px;margin:6px 0 2px}
+  .box input{width:100%;font-family:var(--font-ui);font-size:16px;padding:11px 14px;border-radius:14px;border:1px solid var(--hairline);background:var(--paper);color:var(--ink);margin-top:10px}
+  .box input:focus{border-color:var(--accent);outline:none}
 </style>
 </head>
 <body>
