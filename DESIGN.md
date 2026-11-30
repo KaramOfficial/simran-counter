@@ -7,7 +7,7 @@ Method: The System Design Method (owner-ruled 2026-11-30). Code = this design, e
 1. "Count Mool and Waheguru repetitions" — and now: **cross-mantra** — any mantra, not two hard-coded ones.
 2. "Every attack is not full chant, there can be multiple attacks like Wa and Guru" (2026-11-29) — **count only a completed whole chant**; a sound attack, a syllable, a pause are none of them a chant.
 3. His field verdicts: ASR versions (v1–v3.1) were "not reliable"; "Cracker was reliable" = the simple pattern wins; v4 he asked to "start fresh, keep it simple."
-4. Measured on his own 136.2 s ਵਾਹਿਗੁਰੂ sample: ~0.64 s/chant, ~1.19 s cycle, **legato — 2–3 chants per breath** — so pause-counting structurally undercounts, and attack-counting structurally overcounts (raw attacks = 115 vs ~108 chants).
+4. Measured on his own 136.2 s ਵਾਹਿਗੁਰੂ sample: ~0.64 s/chant, ~1.19 s cycle, **legato — 2–3 chants per breath** — so pause-counting structurally undercounts, and attack-counting structurally overcounts (raw attacks = 115, an overcount by construction).
 5. ASR is proven useless on his chanting (Whisper: zero words; Punjabi ASR: fragments) — **no speech recognition, no transcripts, no models, no downloads, no server.**
 6. "Might need different designs for small vs large mantras" (2026-11-30) — one counter, **two regimes**, chosen automatically from the taught chant, never by the user.
 7. Cross-platform: phone (Android Chrome, iPhone Safari), desktop — one web page, works offline, nothing recorded or sent anywhere.
@@ -21,7 +21,7 @@ Method: The System Design Method (owner-ruled 2026-11-30). Code = this design, e
 - **Count = completed cycles only.** Nothing increments the count except a whole repetition verified complete (regime rules below). Manual +1/−1/reset exist because no listener is perfect; the count is the user's, editable any time.
 
 ### Regime S — small mantras (taught cycle < 3.5 s) — the v4 engine, unchanged
-Legato chanting merges repetitions into one long breath-swell, so the unit of counting is **time inside verified chant sound**: a swell whose spectrum matches the taught profile (cosine ≥ 0.90) counts `round((swell duration + taught gap) / taught cycle)`, with live ticks as each cycle completes inside the swell. Proven on the owner's real sample: taught on its first 5 swells, it counted **110 vs ~108** ground truth. Attacks are never counted (rule 0.2); pauses are never required (rule 0.4).
+Legato chanting merges repetitions into one long breath-swell, so the unit of counting is **time inside verified chant sound**: a swell whose spectrum matches the taught profile (cosine ≥ 0.90) counts `round((swell duration + taught gap) / taught cycle)`, with live ticks as each cycle completes inside the swell. Proven on the owner's real sample: taught on its first 5 swells, it counted **110**, inside the 102–115 estimate band from four independent methods (energy segments 102 = floor, duration÷cycle 107, pace extrapolation ~109, raw attacks 115 = ceiling). **There is no confirmed ground truth for that recording** — the owner never counted it, and he disputed the ~108 figure on 2026-11-30; the band is an estimate, not a truth. Attacks are never counted (rule 0.2); pauses are never required (rule 0.4).
 
 ### Regime L — large mantras (taught cycle ≥ 3.5 s) — phase-template completion
 A long mantra (e.g. Mool Mantar) has internal breaths, so swell-counting would split one repetition into pieces. Instead the repetition is verified **as a whole, in order**:
@@ -49,7 +49,7 @@ Single web page + manifest + service worker (offline, installable). Wake lock wh
 
 | Promise | Mechanism | Proving test |
 |---|---|---|
-| Counts his real ਵਾਹਿਗੁਰੂ simran accurately | Regime S cycle counting | Node replay of his real 136 s sample frames (env20): total within 108 ± 4 |
+| Counts his real ਵਾਹਿਗੁਰੂ simran accurately | Regime S cycle counting | Node replay of his real 136 s sample frames (env20): total inside the 102–115 estimate band (no confirmed ground truth exists for the recording) |
 | An attack/syllable never counts as a chant | Completion-only counting, both regimes | Synthetic: half a large repetition scores 0; a lone loud syllable scores 0 |
 | A whole large repetition counts exactly 1, in order | Regime L 8-phase template + completion window | Synthetic: 3 template repetitions = 3; same phases shuffled = 0 |
 | Legato small chanting (no pauses) still counts every chant | Regime S live cycle ticks inside a swell | Real-sample replay (it is legato) + synthetic 3-chants-one-breath = 3 |
