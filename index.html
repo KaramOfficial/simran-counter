@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf5ea">
+<link rel="manifest" href="manifest.json">
 <title>Simran Counter</title>
 <style>
   :root{--paper:#faf5ea;--ink:#23201a;--gold:#b8862f;--goldsoft:#f0e2c4;--ok:#2e7d46;--bad:#b03a2e;--card:#fffdf7;--line:#e3d7bd}
@@ -11,9 +13,11 @@
   header{padding:18px 16px 4px;text-align:center}
   h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.02em}
   main{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 16px 28px;max-width:560px;width:100%;margin:0 auto}
-  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;width:100%;margin:10px 0 6px}
-  .seg button{flex:1;font-family:inherit;font-size:16px;padding:10px 6px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer}
-  .seg button.on{background:var(--gold);color:#fff;font-weight:700}
+  #chips{display:flex;gap:8px;width:100%;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:none}
+  #chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;font-family:inherit;font-size:15px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+  .chip.on{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+  .chip.add{border-style:dashed;color:var(--gold);font-weight:700}
   #mantar{text-align:center;font-size:21px;line-height:1.9;margin:12px 0 2px;padding:0 4px}
   #mantar .ik{font-size:1.45em;color:var(--gold);font-weight:700}
   #count{font-size:96px;line-height:1;font-weight:700;margin:10px 0 2px;font-variant-numeric:tabular-nums}
@@ -28,25 +32,23 @@
   .row{display:flex;gap:10px;width:100%;margin-top:12px}
   .row button{flex:1;font-family:inherit;font-size:16px;padding:13px 8px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
   .row button.primary{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+  .row button:disabled{opacity:.45;cursor:default}
   .row button:active{transform:scale(.98)}
   .small{font-size:13px;opacity:.75;text-align:center;margin-top:10px;line-height:1.5}
   #logWrap{width:100%;margin-top:14px;display:none}
   #logWrap.open{display:block}
   #log{width:100%;height:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
-  #teachBox{width:100%;background:var(--card);border:1px solid var(--gold);border-radius:14px;padding:14px;margin-top:12px;display:none;text-align:center}
-  #teachBox.open{display:block}
-  #teachBox .big{font-size:19px;margin:4px 0}
+  .box{width:100%;background:var(--card);border:1px solid var(--gold);border-radius:14px;padding:14px;margin-top:12px;display:none;text-align:center}
+  .box.open{display:block}
+  .box .big{font-size:19px;margin:4px 0}
   #teachDots{font-size:22px;letter-spacing:8px;color:var(--gold);min-height:30px}
+  .box input{width:100%;font-family:inherit;font-size:16px;padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);margin-top:8px}
 </style>
 </head>
 <body>
 <header><h1>ਸਿਮਰਨ · Simran Counter</h1></header>
 <main>
-  <div class="seg" id="modeSeg">
-    <button id="modeWahe" class="on">ਵਾਹਿਗੁਰੂ</button>
-    <button id="modeMool">ਮੂਲ ਮੰਤਰ</button>
-  </div>
-
+  <div id="chips"></div>
   <div id="mantar"></div>
 
   <div id="count">0</div>
@@ -58,11 +60,18 @@
   <div id="status">…</div>
   <div id="meterWrap"><div id="meter"></div></div>
 
-  <div id="teachBox">
+  <div id="teachBox" class="box">
     <div class="big" id="teachTitle">Teach the counter your voice</div>
     <div id="teachDots"></div>
     <div class="small" id="teachHint"></div>
-    <div class="row"><button id="teachCancel">Cancel</button></div>
+    <div class="row"><button id="teachDone" class="primary" disabled>Done</button><button id="teachCancel">Cancel</button></div>
+  </div>
+
+  <div id="addBox" class="box">
+    <div class="big">Add your mantra</div>
+    <input id="addName" placeholder="Name — e.g. ਧਨੁ ਗੁਰੂ ਨਾਨਕ">
+    <input id="addText" placeholder="Full text (optional — shown on screen)">
+    <div class="row"><button id="addSave" class="primary">Add</button><button id="addCancel">Cancel</button></div>
   </div>
 
   <div class="row">
@@ -81,41 +90,60 @@
 
   <div id="logWrap"><div id="log"></div></div>
 
-  <p class="small">The counter learns the sound of <i>your</i> chant once, then counts each
-  time it hears that whole sound again. Nothing is recorded or sent anywhere — it all
-  happens on this phone.<br>
+  <p class="small">The counter learns the sound of <i>your</i> chant once per mantra, then counts
+  each <i>whole</i> repetition it hears — never a syllable, never a pause. Short mantras are counted
+  by their rhythm inside a breath; long mantras are checked phase by phase, start to finish.
+  Nothing is recorded or sent anywhere — it all happens on this device.<br>
   iPhone: use Safari, and if the mic seems blocked, turn on Settings → General → Keyboard → Dictation, then allow the mic when asked.</p>
 </main>
 
 <script>
 'use strict';
 /* ================= ENGINE (pure logic, no DOM) =================
-   A counter is fed one audio frame every 20 ms: an RMS level and a
-   26-band log spectrum vector. It groups loud frames into "swells"
-   (one breath of sound). A swell whose spectrum matches the taught
-   profile counts as round(swell length / taught chant cycle) chants.
-   Live ticks fire as each cycle completes inside a long swell, so a
-   breath holding 3 chants ticks 3 times, in real time.            */
+   Frames arrive every 20 ms: an RMS level and a 26-band log spectrum.
+   A count is credited ONLY for a completed whole repetition:
+   - Regime S (taught cycle < 3.5 s): legato chanting merges reps into
+     one breath-swell; a spectrum-matched swell counts by whole cycles
+     of taught time inside it, ticking live as each cycle completes.
+   - Regime L (cycle >= 3.5 s): a candidate repetition is filed into
+     8 time phases; it counts exactly 1 only when it runs its full
+     course (80%-125% of taught duration) and its phases match the
+     taught template in order. Partials never count.            */
 /*ENGINE-START*/
+function specCosine(a, b){
+  if (!a || !b) return 0;
+  var d=0, na=0, nb=0;
+  for (var i=0;i<a.length;i++){ d+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; }
+  return (na && nb) ? d/Math.sqrt(na*nb) : 0;
+}
+function makeFloor(){
+  /* Minimum-statistics floor: falls fast toward quiet, rises at most
+     ~1%/s, so a long loud chant can never raise the floor into itself
+     (a percentile-of-history floor does exactly that and loses reps). */
+  var val = null;
+  return {
+    push: function(rms){
+      if (val === null) val = Math.max(0.0035, rms);
+      else if (rms < val) val = 0.85*val + 0.15*rms;
+      else val *= 1.0002;
+      if (val < 0.0035) val = 0.0035;
+    },
+    value: function(){ return val === null ? 0.004 : val; }
+  };
+}
 function createSwellDetector(opts){
   opts = opts || {};
-  var startMul = opts.startMul || 2.2;   // swell starts above floor*startMul
-  var endMul   = opts.endMul   || 1.5;   // swell ends below floor*endMul
-  var startFrames = 3;                   // 60 ms sustained to open a swell
-  var endFrames   = 11;                  // 220 ms quiet to close a swell
-  var floorHist = [];                    // rolling RMS history for the floor
+  var startMul = opts.startMul || 2.2;
+  var endMul   = opts.endMul   || 1.5;
+  var startFrames = 3;
+  var endFrames   = opts.endFrames || 11;
+  var fl = makeFloor();
   var inSwell = false, above = 0, below = 0;
   var swellFrames = 0, specSum = null, specN = 0, gapBefore = 0, quietRun = 0;
   var onSwell = opts.onSwell || function(){};
-
-  function floor(){
-    if (!floorHist.length) return 0.004;
-    var s = floorHist.slice().sort(function(a,b){return a-b;});
-    return Math.max(0.0035, s[Math.floor(s.length*0.10)]);
-  }
   function feed(rms, spec){
-    floorHist.push(rms); if (floorHist.length > 500) floorHist.shift();
-    var f = floor();
+    fl.push(rms);
+    var f = fl.value();
     if (!inSwell){
       quietRun++;
       if (rms > f*startMul){ if (++above >= startFrames){
@@ -128,7 +156,7 @@ function createSwellDetector(opts){
       swellFrames++;
       if (spec && rms > f*1.8){
         if (!specSum){ specSum = spec.slice(); specN = 1; }
-        else { for (var i=0;i<spec.length;i++) specSum[i]+=spec[i]; specN = 1 + specN; }
+        else { for (var i=0;i<spec.length;i++) specSum[i]+=spec[i]; specN++; }
       }
       if (rms < f*endMul){ if (++below >= endFrames){
         inSwell = false; above = 0;
@@ -141,19 +169,11 @@ function createSwellDetector(opts){
     }
     return f;
   }
-  return { feed: feed, floor: floor, inSwell: function(){ return inSwell; },
+  return { feed: feed, floor: fl.value, inSwell: function(){ return inSwell; },
            swellSeconds: function(){ return swellFrames*0.02; } };
 }
 
-function specCosine(a, b){
-  if (!a || !b) return 0;
-  var d=0, na=0, nb=0;
-  for (var i=0;i<a.length;i++){ d+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; }
-  return (na && nb) ? d/Math.sqrt(na*nb) : 0;
-}
-
-function createCounter(profile, hooks){
-  // profile: {dur: taught chant seconds, gap: taught gap seconds, spec: taught spectrum}
+function createSmallCounter(profile, hooks){
   var cycle = profile.dur + profile.gap;
   var liveTicks = 0, swellSpec = null, swellN = 0, matched = false;
   var det = createSwellDetector({ onSwell: function(sw){
@@ -187,18 +207,160 @@ function createCounter(profile, hooks){
   };
   return det;
 }
+
+function createLargeCounter(profile, hooks){
+  var PHASES = 8, dur = profile.dur;
+  var fl = makeFloor();
+  var state = 'idle', above = 0, frames = 0, quiet = 0;
+  var segSum = null, segN = null;
+  function resetSegs(){ segSum = []; segN = []; for (var i=0;i<PHASES;i++){ segSum.push(null); segN.push(0); } }
+  resetSegs();
+  function score(){
+    var sum = 0, heard = 0;
+    for (var i=0;i<PHASES;i++){
+      if (segN[i] > 0 && profile.phases && profile.phases[i]){
+        var avg = segSum[i].map(function(v){ return v/segN[i]; });
+        sum += specCosine(avg, profile.phases[i]); heard++;
+      }
+    }
+    return { mean: heard ? sum/heard : 0, heard: heard };
+  }
+  function finish(reason){
+    var el = frames*0.02, s = score();
+    var ok = el >= dur*0.80 && s.heard >= 6 && s.mean >= 0.86;
+    hooks.onCandidateEnd && hooks.onCandidateEnd(el, s, ok, reason);
+    if (ok) hooks.onCount(1, 'rep');
+    state = 'idle'; frames = 0; quiet = 0; above = 0; resetSegs();
+  }
+  function discard(reason){
+    hooks.onCandidateEnd && hooks.onCandidateEnd(frames*0.02, score(), false, reason);
+    state = 'idle'; frames = 0; quiet = 0; above = 0; resetSegs();
+  }
+  function feed(rms, spec){
+    fl.push(rms);
+    var f = fl.value();
+    if (state === 'idle'){
+      if (rms > f*2.2){ if (++above >= 3){ state = 'in'; frames = above; quiet = 0; resetSegs(); } }
+      else above = 0;
+      return f;
+    }
+    frames++;
+    var el = frames*0.02;
+    if (rms > f*1.5){
+      quiet = 0;
+      if (spec){
+        var p = Math.min(PHASES-1, Math.floor(el / (dur/PHASES)));
+        if (!segSum[p]){ segSum[p] = spec.slice(); segN[p] = 1; }
+        else { for (var i=0;i<spec.length;i++) segSum[p][i]+=spec[i]; segN[p]++; }
+      }
+    } else {
+      quiet++;
+      var quietSec = quiet*0.02;
+      if (el >= dur*0.80 && quietSec >= 0.4) finish('pause');
+      else if (el < dur*0.80 && quietSec >= 2.0) discard('abandoned');
+    }
+    if (state === 'in' && el >= dur*1.25) finish('full-length');
+    return f;
+  }
+  return { feed: feed };
+}
+
+/* Teach recorder: segments repetitions (700 ms quiet ends a rep) and
+   keeps every loud frame's spectrum, so a profile can be built for
+   either regime. onRep(rep) fires per completed rep. */
+function createTeachRecorder(onRep){
+  var fl = makeFloor();
+  var inRep = false, above = 0, below = 0, frames = [], gapBefore = 0, quietRun = 0;
+  function feed(rms, spec){
+    fl.push(rms);
+    var f = fl.value();
+    if (!inRep){
+      quietRun++;
+      if (rms > f*2.2){ if (++above >= 3){
+        inRep = true; below = 0; gapBefore = quietRun*0.02; quietRun = 0;
+        frames = [{rms:rms, spec: spec ? spec.slice() : null}];
+      }} else above = 0;
+    } else {
+      frames.push({rms:rms, spec: spec ? spec.slice() : null});
+      if (rms < f*1.5){ if (++below >= 35){
+        var loud = frames.slice(0, frames.length-below);
+        inRep = false; above = 0; below = 0;
+        if (loud.length) onRep({ frames: loud, dur: loud.length*0.02, gapBefore: gapBefore, floor: f });
+        frames = [];
+      }} else below = 0;
+    }
+    return f;
+  }
+  return { feed: feed, inRep: function(){ return inRep; } };
+}
+
+function buildProfile(reps){
+  var durs = reps.map(function(r){ return r.dur; }).sort(function(a,b){return a-b;});
+  var gaps = reps.slice(1).map(function(r){ return r.gapBefore; }).filter(function(g){ return g > 0.05 && g < 10; }).sort(function(a,b){return a-b;});
+  var dur = durs[Math.floor(durs.length/2)];
+  var gap = gaps.length ? gaps[Math.floor(gaps.length/2)] : dur*0.5;
+  var spec = null;
+  reps.forEach(function(r){
+    r.frames.forEach(function(fr){
+      if (!fr.spec) return;
+      if (!spec) spec = fr.spec.slice();
+      else for (var i=0;i<spec.length;i++) spec[i]+=fr.spec[i];
+    });
+  });
+  var regime = (dur + gap < 3.5) ? 'S' : 'L';
+  var phases = null;
+  if (regime === 'L'){
+    phases = [];
+    var sums = [], ns = [];
+    for (var p=0;p<8;p++){ sums.push(null); ns.push(0); }
+    reps.forEach(function(r){
+      var per = [[],[],[],[],[],[],[],[]];
+      r.frames.forEach(function(fr, idx){
+        if (!fr.spec) return;
+        var ph = Math.min(7, Math.floor((idx*0.02) / (r.dur/8)));
+        per[ph].push(fr.spec);
+      });
+      per.forEach(function(list, ph){
+        if (!list.length) return;
+        list.forEach(function(sp){
+          if (!sums[ph]){ sums[ph] = sp.slice(); ns[ph] = 1; }
+          else { for (var i=0;i<sp.length;i++) sums[ph][i]+=sp[i]; ns[ph]++; }
+        });
+      });
+    });
+    phases = sums.map(function(s, i){ return s ? s.map(function(v){ return v/ns[i]; }) : null; });
+  }
+  return { dur: dur, gap: gap, spec: spec, phases: phases, regime: regime };
+}
 /*ENGINE-END*/
 
 /* ================= PAGE ================= */
 var MOOL_HTML = '<span class="ik">ੴ</span> ਸਤਿਨਾਮੁ ਕਰਤਾਪੁਰਖੁ ਨਿਰਭਉ ਨਿਰਵੈਰੁ ਅਕਾਲਮੂਰਤਿ ਅਜੂਨੀ ਸੈਭੰ ਗੁਰਪ੍ਰਸਾਦਿ ॥';
-var WAHE_HTML = 'ਵਾਹਿਗੁਰੂ';
-var MODES = {
-  wahe: { label:'ਵਾਹਿਗੁਰੂ', html:WAHE_HTML, teachN:5, hint:'Chant ਵਾਹਿਗੁਰੂ slowly, 5 times, with your natural pause between each one.' },
-  mool: { label:'ਮੂਲ ਮੰਤਰ', html:MOOL_HTML, teachN:2, hint:'Chant the full Mool Mantar 2 times, with your natural pause between rounds.' }
-};
-var mode = 'wahe';
-var counts = JSON.parse(localStorage.getItem('simran-v4-counts') || '{"wahe":0,"mool":0}');
-var profiles = JSON.parse(localStorage.getItem('simran-v4-profiles') || '{}');
+var BUILTINS = [
+  { id:'waheguru', name:'ਵਾਹਿਗੁਰੂ', html:'ਵਾਹਿਗੁਰੂ' },
+  { id:'satnam-waheguru', name:'ਸਤਿਨਾਮੁ ਵਾਹਿਗੁਰੂ', html:'ਸਤਿਨਾਮੁ ਵਾਹਿਗੁਰੂ' },
+  { id:'satnam-sri-waheguru', name:'ਸਤਿਨਾਮੁ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ', html:'ਸਤਿਨਾਮੁ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ' },
+  { id:'mool', name:'ਮੂਲ ਮੰਤਰ', html:MOOL_HTML }
+];
+function loadJSON(k, d){ try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e){ return d; } }
+var customs = loadJSON('simran-v5-mantras', []);
+var counts = loadJSON('simran-v5-counts', {});
+var profiles = loadJSON('simran-v5-profiles', {});
+/* migrate v4 (wahe/mool) once */
+if (!localStorage.getItem('simran-v5-migrated')){
+  var c4 = loadJSON('simran-v4-counts', {}), p4 = loadJSON('simran-v4-profiles', {});
+  if (c4.wahe) counts['waheguru'] = c4.wahe;
+  if (c4.mool) counts['mool'] = c4.mool;
+  if (p4.wahe) profiles['waheguru'] = { dur:p4.wahe.dur, gap:p4.wahe.gap, spec:p4.wahe.spec, phases:null, regime:(p4.wahe.dur+p4.wahe.gap<3.5?'S':'L') };
+  if (p4.mool) profiles['mool'] = { dur:p4.mool.dur, gap:p4.mool.gap, spec:p4.mool.spec, phases:null, regime:(p4.mool.dur+p4.mool.gap<3.5?'S':'L') };
+  localStorage.setItem('simran-v5-migrated', '1');
+  localStorage.setItem('simran-v5-counts', JSON.stringify(counts));
+  localStorage.setItem('simran-v5-profiles', JSON.stringify(profiles));
+}
+function allMantras(){ return BUILTINS.concat(customs); }
+function mantraById(id){ var a = allMantras(); for (var i=0;i<a.length;i++) if (a[i].id===id) return a[i]; return BUILTINS[0]; }
+var mode = localStorage.getItem('simran-v5-mode') || 'waheguru';
+if (!mantraById(mode)) mode = 'waheguru';
 
 var $ = function(id){ return document.getElementById(id); };
 var logLines = [];
@@ -208,28 +370,53 @@ function log(msg){
   $('log').textContent = logLines.join('\n');
   $('log').scrollTop = 1e9;
 }
-function render(){
-  $('mantar').innerHTML = MODES[mode].html;
-  $('count').textContent = counts[mode];
-  var inMala = counts[mode] % 108;
-  $('malaFill').style.width = (inMala/108*100) + '%';
-  $('malaTxt').textContent = 'ਮਾਲਾ ' + inMala + ' / 108 · ਕੁੱਲ ' + counts[mode];
-  $('modeWahe').classList.toggle('on', mode==='wahe');
-  $('modeMool').classList.toggle('on', mode==='mool');
+function renderChips(){
+  var box = $('chips'); box.innerHTML = '';
+  allMantras().forEach(function(m){
+    var b = document.createElement('button');
+    b.className = 'chip' + (m.id===mode ? ' on' : '');
+    b.textContent = m.name;
+    b.onclick = function(){ switchMantra(m.id); };
+    box.appendChild(b);
+  });
+  var add = document.createElement('button');
+  add.className = 'chip add'; add.textContent = '+ Add mantra';
+  add.onclick = function(){ $('addBox').classList.add('open'); };
+  box.appendChild(add);
 }
-function saveCounts(){ localStorage.setItem('simran-v4-counts', JSON.stringify(counts)); }
+function render(){
+  var m = mantraById(mode);
+  $('mantar').innerHTML = m.html || m.name;
+  var c = counts[mode] || 0;
+  $('count').textContent = c;
+  var inMala = c % 108;
+  $('malaFill').style.width = (inMala/108*100) + '%';
+  $('malaTxt').textContent = 'ਮਾਲਾ ' + inMala + ' / 108 · ਕੁੱਲ ' + c;
+  renderChips();
+}
+function saveCounts(){ localStorage.setItem('simran-v5-counts', JSON.stringify(counts)); }
 function setStatus(html){ $('status').innerHTML = html; }
 function bump(delta, why){
   if (!delta) return;
-  counts[mode] += delta; if (counts[mode] < 0) counts[mode] = 0;
+  counts[mode] = Math.max(0, (counts[mode] || 0) + delta);
   saveCounts(); render();
   if (delta > 0 && navigator.vibrate) navigator.vibrate(25);
   log((delta>0?'+':'') + delta + ' (' + why + ') → ' + counts[mode]);
 }
+function switchMantra(id){
+  if (id === mode) return;
+  if (listening) stopListen();
+  if (teaching) cancelTeach();
+  mode = id;
+  localStorage.setItem('simran-v5-mode', mode);
+  render();
+  var p = profiles[mode];
+  setStatus(p ? 'Ready — press Start listening' : 'First, tap “Teach my voice” so I learn your chant');
+}
 
 /* ---- audio ---- */
 var actx = null, analyser = null, stream = null, timer = null, wakeLock = null;
-var bandBins = null; // analyser bin ranges for 26 log bands
+var bandBins = null;
 function makeBands(){
   var sr = actx.sampleRate, n = analyser.frequencyBinCount, hzPerBin = (sr/2)/n;
   function hz2mel(f){ return 2595*Math.log10(1+f/700); }
@@ -242,8 +429,7 @@ function makeBands(){
   }
   return bands;
 }
-var listening = false, teaching = false, teachGot = [], activeFeed = null;
-
+var listening = false, teaching = false, activeFeed = null;
 function startAudio(){
   if (actx) { actx.resume(); return Promise.resolve(); }
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false } })
@@ -277,74 +463,79 @@ function wantWake(on){
 }
 
 /* ---- teaching ---- */
+var teachReps = [];
 function startTeach(){
   if (listening) stopListen();
+  $('addBox').classList.remove('open');
   startAudio().then(function(){
-    teaching = true; teachGot = [];
+    teaching = true; teachReps = [];
     $('teachBox').classList.add('open');
-    $('teachTitle').textContent = 'Teach the counter your ' + MODES[mode].label;
-    $('teachHint').textContent = MODES[mode].hint;
+    $('teachTitle').textContent = 'Teach the counter your ' + mantraById(mode).name;
+    $('teachHint').textContent = 'Chant the whole mantra, then pause clearly. Repeat at least 3 times (5 is better for short mantras), then tap Done. Pauses are only needed while teaching.';
     drawTeachDots();
     setStatus('Teaching… chant now');
     wantWake(true);
-    var det = createSwellDetector({ onSwell: function(sw){
+    var rec = createTeachRecorder(function(rep){
       if (!teaching) return;
-      if (sw.dur < 0.30 || !sw.spec){ log('teach: ignored a short/quiet sound (' + sw.dur.toFixed(2) + 's)'); return; }
-      teachGot.push(sw); drawTeachDots();
-      log('teach: heard ' + teachGot.length + ' — ' + sw.dur.toFixed(2) + 's');
-      if (teachGot.length >= MODES[mode].teachN) finishTeach();
-    }});
-    activeFeed = det.feed;
+      if (rep.dur < 0.25){ log('teach: ignored a short sound (' + rep.dur.toFixed(2) + 's)'); return; }
+      teachReps.push(rep); drawTeachDots();
+      log('teach: heard rep ' + teachReps.length + ' — ' + rep.dur.toFixed(2) + 's');
+      if (teachReps.length >= 8) finishTeach();
+    });
+    activeFeed = rec.feed;
   }).catch(micFail);
 }
 function drawTeachDots(){
-  var n = MODES[mode].teachN, s = '';
-  for (var i=0;i<n;i++) s += (i < teachGot.length ? '●' : '○');
+  var s = '';
+  for (var i=0;i<Math.max(3, teachReps.length);i++) s += (i < teachReps.length ? '●' : '○');
   $('teachDots').textContent = s;
+  $('teachDone').disabled = teachReps.length < 3;
 }
 function finishTeach(){
+  if (teachReps.length < 3) return;
   teaching = false; activeFeed = null;
-  var durs = teachGot.map(function(s){ return s.dur; }).sort(function(a,b){return a-b;});
-  var gaps = teachGot.map(function(s){ return s.gapBefore; }).filter(function(g){ return g > 0.05 && g < 10; }).sort(function(a,b){return a-b;});
-  var spec = null;
-  teachGot.forEach(function(sw){
-    if (!spec) spec = sw.spec.slice();
-    else for (var i=0;i<spec.length;i++) spec[i] += sw.spec[i];
-  });
-  profiles[mode] = {
-    dur: durs[Math.floor(durs.length/2)],
-    gap: gaps.length ? gaps[Math.floor(gaps.length/2)] : durs[Math.floor(durs.length/2)]*0.8,
-    spec: spec
-  };
-  localStorage.setItem('simran-v4-profiles', JSON.stringify(profiles));
+  var p = buildProfile(teachReps);
+  profiles[mode] = p;
+  localStorage.setItem('simran-v5-profiles', JSON.stringify(profiles));
   $('teachBox').classList.remove('open');
-  log('teach: profile saved — chant ' + profiles[mode].dur.toFixed(2) + 's, gap ' + profiles[mode].gap.toFixed(2) + 's');
+  log('teach: profile saved — rep ' + p.dur.toFixed(2) + 's, gap ' + p.gap.toFixed(2) + 's, regime ' + (p.regime==='S' ? 'small (rhythm)' : 'large (phase-checked)'));
   setStatus('<span class="good">Learned your voice ✓</span> — press Start listening');
   wantWake(false);
 }
-$('teachCancel').onclick = function(){
+function cancelTeach(){
   teaching = false; activeFeed = null; wantWake(false);
-  $('teachBox').classList.remove('open'); setStatus('Teaching cancelled');
-};
+  $('teachBox').classList.remove('open');
+}
+$('teachDone').onclick = finishTeach;
+$('teachCancel').onclick = function(){ cancelTeach(); setStatus('Teaching cancelled'); };
 
 /* ---- listening ---- */
 function startListen(){
   var p = profiles[mode];
   if (!p){ setStatus('<span class="warn">Teach me your voice first</span> — tap “Teach my voice”'); return; }
+  if (p.regime === 'L' && !p.phases){ setStatus('<span class="warn">This mantra was taught by the older version</span> — please Teach again so I learn it phase by phase'); return; }
   startAudio().then(function(){
     listening = true;
     $('btnListen').textContent = 'Stop';
     setStatus('Listening…');
     wantWake(true);
-    var counter = createCounter(p, {
-      onCount: function(d, why){ bump(d, why==='live' ? 'chant (live)' : 'chant'); },
-      onSwellEnd: function(sw, c, n){
-        if (sw.dur >= 0.30)
-          log('swell ' + sw.dur.toFixed(2) + 's · match ' + (c ? c.toFixed(2) : '—') + ' · counted ' + n);
-      }
-    });
+    var hooks = {
+      onCount: function(d, why){ bump(d, why==='live' ? 'chant (live)' : why==='rep' ? 'whole mantra ✓' : 'chant'); }
+    };
+    var counter;
+    if (p.regime === 'L'){
+      hooks.onCandidateEnd = function(el, s, ok, reason){
+        log('mantra check: ' + el.toFixed(1) + 's · phase match ' + (s.mean ? s.mean.toFixed(2) : '—') + ' (' + s.heard + '/8 phases) · ' + (ok ? 'counted ✓' : 'not counted (' + reason + ')'));
+      };
+      counter = createLargeCounter(p, hooks);
+    } else {
+      hooks.onSwellEnd = function(sw, c, n){
+        if (sw.dur >= 0.30) log('breath ' + sw.dur.toFixed(2) + 's · match ' + (c ? c.toFixed(2) : '—') + ' · counted ' + n);
+      };
+      counter = createSmallCounter(p, hooks);
+    }
     activeFeed = counter.feed;
-    log('listening (' + MODES[mode].label + ') — chant ' + p.dur.toFixed(2) + 's, cycle ' + (p.dur+p.gap).toFixed(2) + 's');
+    log('listening (' + mantraById(mode).name + ') — rep ' + p.dur.toFixed(2) + 's, cycle ' + (p.dur+p.gap).toFixed(2) + 's, regime ' + p.regime);
   }).catch(micFail);
 }
 function stopListen(){
@@ -363,15 +554,27 @@ $('btnMinus').onclick = function(){ bump(-1, 'manual'); };
 $('btnReset').onclick = function(){ counts[mode] = 0; saveCounts(); render(); log('count reset'); };
 $('btnLog').onclick = function(){ $('logWrap').classList.toggle('open'); };
 $('btnCopy').onclick = function(){
-  var txt = logLines.join('\n');
-  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ setStatus('Log copied ✓'); });
+  if (navigator.clipboard) navigator.clipboard.writeText(logLines.join('\n')).then(function(){ setStatus('Log copied ✓'); });
 };
-$('modeWahe').onclick = function(){ if (mode!=='wahe'){ mode='wahe'; if (listening) stopListen(); render(); setStatus('ਵਾਹਿਗੁਰੂ mode'); } };
-$('modeMool').onclick = function(){ if (mode!=='mool'){ mode='mool'; if (listening) stopListen(); render(); setStatus('ਮੂਲ ਮੰਤਰ mode'); } };
+$('addSave').onclick = function(){
+  var name = $('addName').value.trim();
+  if (!name){ setStatus('<span class="warn">Give the mantra a name first</span>'); return; }
+  var text = $('addText').value.trim();
+  var id = 'custom-' + Date.now();
+  customs.push({ id:id, name:name, html: text ? text.replace(/</g,'&lt;') : name.replace(/</g,'&lt;') });
+  localStorage.setItem('simran-v5-mantras', JSON.stringify(customs));
+  $('addName').value = ''; $('addText').value = '';
+  $('addBox').classList.remove('open');
+  switchMantra(id);
+  setStatus('Added — now tap “Teach my voice” and chant it a few times');
+};
+$('addCancel').onclick = function(){ $('addBox').classList.remove('open'); };
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
 
 render();
 setStatus(profiles[mode] ? 'Ready — press Start listening' : 'First, tap “Teach my voice” so I learn your chant');
-log('Simran Counter v4 (fresh build) ready');
+log('Simran Counter v5 ready — ' + allMantras().length + ' mantras');
 </script>
 </body>
 </html>
